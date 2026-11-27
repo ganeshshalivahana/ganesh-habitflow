@@ -9,7 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="HabitFlow 3D">
   <meta name="theme-color" content="#03050A">
-  <link rel="manifest" href="data:application/manifest+json;utf-8,%7B%22name%22%3A%22Ganesh's%20HabitFlow%203D%22%2C%22short_name%22%3A%22HabitFlow%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%2303050A%22%2C%22theme_color%22%3A%22%2310b981%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%20100%20100'%3E%3Crect%20width%3D'100'%20height%3D'100'%20rx%3D'20'%20fill%3D'%2310b981'%2F%3E%3Ctext%20x%3D'50'%20y%3D'65'%20font-size%3D'50'%20text-anchor%3D'middle'%20fill%3D'%23022c22'%3E%E2%9C%A6%3C%2Ftext%3E%3C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%2310b981'/%3E%3Cpath d='M96 32L148 72V120L96 160L44 120V72L96 32Z' fill='%2303050A'/%3E%3C/svg%3E">
+  <link rel="manifest" href="data:application/manifest+json;utf-8,%7B%22name%22%3A%22Ganesh's%20HabitFlow%203D%22%2C%22short_name%22%3A%22HabitFlow%22%2C%22description%22%3A%223D%20Flow%20Predictive%20Habit%20Engine%22%2C%22start_url%22%3A%22.%2F%22%2C%22scope%22%3A%22.%2F%22%2C%22orientation%22%3A%22portrait%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%2303050A%22%2C%22theme_color%22%3A%22%2310b981%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'192'%20height%3D'192'%20viewBox%3D'0%200%20192%20192'%3E%3Crect%20width%3D'192'%20height%3D'192'%20rx%3D'44'%20fill%3D'%2310b981'%2F%3E%3Ctext%20x%3D'96'%20y%3D'122'%20font-size%3D'92'%20text-anchor%3D'middle'%20fill%3D'%23022c22'%3E%E2%9C%A6%3C%2Ftext%3E%3C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%2C%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'512'%20height%3D'512'%20viewBox%3D'0%200%20512%20512'%3E%3Crect%20width%3D'512'%20height%3D'512'%20rx%3D'112'%20fill%3D'%2310b981'%2F%3E%3Ctext%20x%3D'256'%20y%3D'325'%20font-size%3D'240'%20text-anchor%3D'middle'%20fill%3D'%23022c22'%3E%E2%9C%A6%3C%2Ftext%3E%3C%2Fsvg%3E%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -79,7 +80,20 @@
       font-family: 'Inter', sans-serif;
       overflow-x: hidden;
       min-height: 100vh;
+      min-height: 100dvh;
       perspective: 1400px;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    /* Prevent Android Chrome auto-zoom on input focus and ensure >=44px touch targets */
+    @media (max-width: 767px) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
+      button, .nav-item, .dock-btn {
+        min-height: 44px;
+      }
     }
 
     .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -523,7 +537,7 @@
   <div id="toast-container" class="fixed bottom-24 md:bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Mobile Top Header (<768px) -->
-  <header class="md:hidden sticky top-0 z-40 liquid-glass border-b border-white/10 px-4 py-3 flex items-center justify-between">
+  <header class="md:hidden sticky top-0 z-40 liquid-glass border-b border-white/10 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] flex items-center justify-between">
     <div class="flex items-center gap-2.5">
       <button id="mobile-back-btn" onclick="navigateBack()" class="hidden px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-emerald-300 active:scale-95 transition">
         ← Back
@@ -1974,14 +1988,41 @@
         cameraPresetZoom = Math.max(3.4, Math.min(8.5, cameraPresetZoom + e.deltaY * 0.004));
       }, { passive: false });
 
-      canvas.addEventListener('touchstart', (e) => { isDragging = true; prevX = e.touches[0].clientX; }, { passive: true });
-      window.addEventListener('touchmove', (e) => {
-        if (isDragging) {
-          cameraPresetAngle += (e.touches[0].clientX - prevX) * 0.012;
+      // Android / Mobile single-finger orbit & two-finger pinch-to-zoom
+      let initialPinchDist = 0;
+      canvas.style.touchAction = 'none';
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          isDragging = false;
+          initialPinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        } else if (e.touches.length === 1) {
+          isDragging = true;
           prevX = e.touches[0].clientX;
         }
       }, { passive: true });
-      window.addEventListener('touchend', () => { isDragging = false; });
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && initialPinchDist > 0) {
+          e.preventDefault();
+          const currentDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const delta = (initialPinchDist - currentDist) * 0.015;
+          cameraPresetZoom = Math.max(3.4, Math.min(8.5, cameraPresetZoom + delta));
+          initialPinchDist = currentDist;
+        } else if (isDragging && e.touches.length === 1) {
+          e.preventDefault();
+          cameraPresetAngle += (e.touches[0].clientX - prevX) * 0.014;
+          prevX = e.touches[0].clientX;
+        }
+      }, { passive: false });
+      window.addEventListener('touchend', () => {
+        isDragging = false;
+        initialPinchDist = 0;
+      });
 
       function rebuildSatellites() {
         while (satelliteGroup.children.length) satelliteGroup.remove(satelliteGroup.children[0]);
@@ -2808,11 +2849,11 @@
 
             <div class="flex items-center gap-2">
               <button onclick="event.stopPropagation(); triggerTwoMinFallback('${h.id}')"
-                class="opacity-0 group-hover:opacity-100 px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-[10px] font-semibold text-amber-300 transition-opacity duration-200" title="Trigger 2-Min Fallback">
+                class="opacity-100 md:opacity-0 md:group-hover:opacity-100 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-[11px] font-semibold text-amber-300 transition-opacity duration-200" title="Trigger 2-Min Fallback">
                 2m
               </button>
               <button onclick="event.stopPropagation(); openEditHabitModal('${h.id}')"
-                class="opacity-0 group-hover:opacity-100 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-slate-200 transition-opacity duration-200" title="Edit Habit">
+                class="opacity-100 md:opacity-0 md:group-hover:opacity-100 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-slate-200 transition-opacity duration-200" title="Edit Habit">
                 Edit
               </button>
               <div class="text-xs font-mono tabular-nums ${h.completedToday ? 'text-emerald-300 font-bold' : 'text-slate-500'}">
@@ -3123,7 +3164,7 @@
               </div>
             </div>
           </div>
-          <div class="flex items-center gap-2 self-end sm:self-center sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
+          <div class="flex items-center gap-2 self-end sm:self-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
             <button onclick="openEditHabitModal('${h.id}')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-slate-200">
               Edit
             </button>
@@ -4884,8 +4925,28 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
     window.addEventListener('online', () => updateSyncPill());
     window.addEventListener('offline', () => updateSyncPill());
 
+    // Register lightweight inline Service Worker for Android Chrome PWA installability
+    function registerAndroidPWAServiceWorker() {
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        const swCode = `
+          self.addEventListener('install', (e) => self.skipWaiting());
+          self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch', (e) => {
+            if (e.request.method !== 'GET') return;
+            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+          });
+        `;
+        try {
+          const blob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(blob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        } catch (e) {}
+      }
+    }
+
     // Boot Application on Window Load
     window.onload = function () {
+      registerAndroidPWAServiceWorker();
       initAmbient3DFlowBackground();
       updateLiveDateHeader();
       performDailyRolloverIfNeeded(false);
