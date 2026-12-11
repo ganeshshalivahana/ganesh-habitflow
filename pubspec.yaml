@@ -1,0 +1,42 @@
+name: habitflow
+description: HabitFlow Android app running the supplied original HTML app inside a Flutter WebView.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^23.0.4
+  flutter_secure_storage: ^11.2.0
+  flutter_timezone: ^5.1.1
+  timezone: ^0.11.2
+  webview_flutter: ^4.9.0
+  webview_flutter_android: ^4.14.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/index.html
+    - assets/manifest.json
+    - assets/sw.js
+    - assets/icon-192.png
+    - assets/icon-512.png
+    - assets/vendor/tailwindcss.js
+    - assets/vendor/supabase.js
+    - assets/vendor/jspdf.umd.min.js
+    - assets/vendor/three.min.js
+    - assets/vendor/EffectComposer.js
+    - assets/vendor/RenderPass.js
+    - assets/vendor/ShaderPass.js
+    - assets/vendor/CopyShader.js
+    - assets/vendor/LuminosityHighPassShader.js
+    - assets/vendor/UnrealBloomPass.js
+    - assets/vendor/fonts.css
+    - assets/vendor/fonts/
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
