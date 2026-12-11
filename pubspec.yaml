@@ -25,7 +25,7 @@ flutter:
     - assets/sw.js
     - assets/icon-192.png
     - assets/icon-512.png
-    - assets/vendor/tailwindcss.js
+    - assets/vendor/tailwind.css
     - assets/vendor/supabase.js
     - assets/vendor/jspdf.umd.min.js
     - assets/vendor/three.min.js

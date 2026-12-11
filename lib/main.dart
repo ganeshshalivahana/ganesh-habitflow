@@ -409,6 +409,7 @@ class _HabitFlowPageState extends State<HabitFlowPage> {
   bool _loading = true;
   String? _error;
   Timer? _loadTimeout;
+  final Stopwatch _loadWatch = Stopwatch();
 
   @override
   void initState() {
@@ -423,6 +424,8 @@ class _HabitFlowPageState extends State<HabitFlowPage> {
       )
       ..setNavigationDelegate(NavigationDelegate(
         onPageFinished: (_) {
+          debugPrint(
+              'HF_PAGE_FINISHED elapsedMs=${_loadWatch.elapsedMilliseconds}');
           _loadTimeout?.cancel();
           if (mounted) {
             setState(() {
@@ -458,6 +461,9 @@ class _HabitFlowPageState extends State<HabitFlowPage> {
   }
 
   void _load() {
+    _loadWatch
+      ..reset()
+      ..start();
     _loadTimeout?.cancel();
     // DOM storage (localStorage persistence) is enabled by default in the
     // Android WebView controller; the bundled page + vendor assets are local,

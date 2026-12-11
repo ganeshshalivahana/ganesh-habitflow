@@ -16,44 +16,21 @@
   <meta name="theme-color" content="#03050A">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%2310b981'/%3E%3Cpath d='M96 32L148 72V120L96 160L44 120V72L96 32Z' fill='%2303050A'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <!-- All libraries/fonts are bundled locally (assets/vendor/) so the app works fully offline. -->
-  <script src="vendor/tailwindcss.js"></script>
-  <script defer src="vendor/supabase.js"></script>
-  <script defer src="vendor/jspdf.umd.min.js"></script>
-  <script defer src="vendor/three.min.js"></script>
-  <script defer src="vendor/EffectComposer.js"></script>
-  <script defer src="vendor/RenderPass.js"></script>
-  <script defer src="vendor/ShaderPass.js"></script>
-  <script defer src="vendor/CopyShader.js"></script>
-  <script defer src="vendor/LuminosityHighPassShader.js"></script>
-  <script defer src="vendor/UnrealBloomPass.js"></script>
+  <!-- All libraries/fonts are bundled locally (assets/vendor/) so the app works fully offline.
+       Tailwind is PRECOMPILED to vendor/tailwind.css (was the 407KB browser build compiling
+       CSS at runtime on every render — the main startup/scroll cost). Regenerate with the
+       Tailwind v3 CLI scanning this file as content whenever classes change. -->
+  <link href="vendor/tailwind.css" rel="stylesheet">
+  <!-- Heavy libraries (Three.js, jsPDF, Supabase) are lazy-loaded on first use
+       via hfLoadScript() instead of blocking initial page load. -->
   <link href="vendor/fonts.css" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            obsidian: '#03050A',
-            emeraldGlow: '#10b981',
-            cyanGlow: '#06b6d4',
-            violetGlow: '#8b5cf6',
-          }
-        }
-      }
-    }
-  </script>
   <style>
     :root {
-      --glass-blur: 26px;
-      --glass-elevated-blur: 42px;
+      --glass-blur: 18px;
+      --glass-elevated-blur: 24px;
       --glass-bg-top: rgba(255, 255, 255, 0.068);
       --glass-bg-bot: rgba(12, 18, 32, 0.42);
       --glass-border-top: rgba(255, 255, 255, 0.25);
@@ -120,16 +97,18 @@
     /* Lighter visuals on phones/tablets: heavy blur + full-screen noise are what make mid-range Android stutter */
     @media (max-width: 767px), (pointer: coarse) {
       :root { --glass-blur: 12px; --glass-elevated-blur: 16px; }
-      /* backdrop-filter is the #1 cause of scroll jank on Android: use solid-ish glass instead */
+      /* Liquid glass everywhere, tuned for mobile GPUs: modest blur radius +
+         stronger saturation keeps the frosted look without the jank that
+         large-radius blur over full-screen 3D caused previously. */
       .liquid-glass, .liquid-glass-elevated, [class*="backdrop-blur"] {
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
+        backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+        -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%);
       }
       html .liquid-glass {
-        background: linear-gradient(148deg, rgba(24, 34, 54, 0.92) 0%, rgba(9, 14, 26, 0.96) 100%);
-        box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+        background: linear-gradient(148deg, rgba(24, 34, 54, 0.64) 0%, rgba(9, 14, 26, 0.78) 100%);
+        box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
       }
-      html header.liquid-glass { background: rgb(8, 13, 24); }
+      html header.liquid-glass { background: rgba(8, 13, 24, 0.72); }
       html .liquid-glass-elevated { box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.2); }
       .liquid-orb { animation: none !important; }
       main { perspective: none !important; }
@@ -328,7 +307,7 @@
     }
 
     .liquid-glass-elevated {
-      background: linear-gradient(148deg, rgba(14, 21, 36, 0.93) 0%, rgba(6, 9, 17, 0.97) 100%);
+      background: linear-gradient(148deg, rgba(14, 21, 36, 0.78) 0%, rgba(6, 9, 17, 0.88) 100%);
       backdrop-filter: blur(var(--glass-elevated-blur)) saturate(185%);
       -webkit-backdrop-filter: blur(var(--glass-elevated-blur)) saturate(185%);
       border-top: 1px solid rgba(255, 255, 255, 0.3);
@@ -557,11 +536,11 @@
     .td-cell.today{border-color:rgba(52,211,153,.6)}
     .td-board{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px;scroll-snap-type:x proximity;align-items:flex-start}
     .td-col{flex:none;width:260px;scroll-snap-align:start;padding:10px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
-    .td-card{padding:10px;margin-bottom:8px;border-radius:12px;background:#111c2e;border:1px solid rgba(255,255,255,.1);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+    .td-card{padding:10px;margin-bottom:8px;border-radius:12px;background:rgba(17,28,46,.72);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 0 rgba(255,255,255,.08);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
     .td-bar,.td-dropbar{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);display:none}
     .td-bar{z-index:55}.td-undo{z-index:56}.td-dropbar{z-index:65;gap:8px;overflow-x:auto;padding:10px;border-radius:16px;background:#0b1422;border:1px solid rgba(52,211,153,.4)}
     .td-bar.show{display:block}.td-dropbar.show{display:flex}
-    .td-bar-in{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:16px;background:#0f1a2a;border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 30px rgba(0,0,0,.5)}
+    .td-bar-in{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:16px;background:rgba(15,26,42,.78);backdrop-filter:blur(16px) saturate(165%);-webkit-backdrop-filter:blur(16px) saturate(165%);border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 30px rgba(0,0,0,.5),inset 0 1px 0 0 rgba(255,255,255,.16)}
     .td-btn{padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;color:#e2e8f0;min-height:36px !important}
     .td-btn:disabled{opacity:.4}
     .td-dchip{flex:none;padding:8px 12px;border-radius:999px;font-size:12px;border:1px dashed rgba(255,255,255,.3);color:#e2e8f0}
@@ -573,9 +552,9 @@
       --td-accent-hover: #c3392c;
       --td-accent-soft: rgba(220, 76, 62, 0.14);
       --td-green: #058527;
-      --td-bg: #0b111d;
-      --td-surface: #0e1522;
-      --td-surface-2: #121b2b;
+      --td-bg: rgba(11, 17, 29, 0.88);
+      --td-surface: rgba(14, 21, 34, 0.78);
+      --td-surface-2: rgba(18, 27, 43, 0.85);
       --td-border: rgba(255, 255, 255, 0.09);
       --td-text: #f8fafc;
       --td-muted: #94a3b8;
@@ -586,9 +565,9 @@
       --surface: #ffffff;
       --surface-2: #ffffff;
       --line: #e5e7eb;
-      --td-bg: #ffffff;
-      --td-surface: #ffffff;
-      --td-surface-2: #fcfaf8;
+      --td-bg: rgba(248, 249, 250, 0.82);
+      --td-surface: rgba(255, 255, 255, 0.78);
+      --td-surface-2: rgba(252, 250, 248, 0.88);
       --td-border: #e6e6e6;
       --td-text: #202020;
       --td-muted: #666666;
@@ -599,22 +578,32 @@
       color: #202020;
     }
     html.light-theme .liquid-bg {
-      background: linear-gradient(180deg, #ffffff 0%, #f7f7f7 100%);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 85% 22%, rgba(6, 182, 212, 0.14) 0%, transparent 48%),
+        radial-gradient(circle at 50% 90%, rgba(139, 92, 246, 0.13) 0%, transparent 52%),
+        linear-gradient(180deg, #ffffff 0%, #f4f6f8 100%);
     }
-    html.light-theme .liquid-orb { opacity: 0.06; }
+    html.light-theme .liquid-orb { opacity: 0.22; }
     html.light-theme .liquid-glass,
     html.light-theme .liquid-glass-elevated,
     html.light-theme header.liquid-glass {
-      background: #ffffff;
-      border-color: #e5e7eb;
+      background: linear-gradient(148deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.42) 100%);
+      backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+      border-color: rgba(255, 255, 255, 0.65);
       color: #202020;
+      box-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.28), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
     }
     html.light-theme .liquid-glass-elevated {
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+      background: linear-gradient(148deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.6) 100%);
+      backdrop-filter: blur(var(--glass-elevated-blur)) saturate(175%);
+      -webkit-backdrop-filter: blur(var(--glass-elevated-blur)) saturate(175%);
+      box-shadow: 0 24px 48px -16px rgba(15, 23, 42, 0.32), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
     }
     html.light-theme .glass-input {
-      background: #ffffff;
-      border-color: #d1d5db;
+      background: rgba(255, 255, 255, 0.55);
+      border-color: rgba(148, 163, 184, 0.45);
       color: #111827;
     }
     html.light-theme .glass-input::placeholder { color: #9ca3af; }
@@ -647,8 +636,8 @@
       color: #dc4c3e;
     }
     html.light-theme .habit-3d-item {
-      background: #ffffff !important;
-      border-color: #e5e7eb !important;
+      background: rgba(255, 255, 255, 0.68) !important;
+      border-color: rgba(255, 255, 255, 0.65) !important;
     }
     html.light-theme .liquid-btn {
       background: #059669;
@@ -698,17 +687,16 @@
       border: 1px solid #d1d5db;
     }
     html.light-theme .liquid-glass.bg-gradient-to-br {
-      background-image: none !important;
-      background-color: #ffffff !important;
+      background-color: rgba(255, 255, 255, 0.45) !important;
     }
     html.light-theme .td-row { border-bottom-color: #efefef; }
-    html.light-theme .td-chip { background: #f3f4f6; color: #202020; }
-    html.light-theme .td-cell { background: #fafafa; border-color: #e5e7eb; }
-    html.light-theme .td-col { background: #f9fafb; border-color: #e5e7eb; }
-    html.light-theme .td-card { background: #ffffff; border-color: #e5e7eb; }
-    html.light-theme .td-bar-in { background: #ffffff; border-color: #e5e7eb; color: #202020; }
-    html.light-theme .td-btn { background: #f3f4f6; color: #202020; }
-    html.light-theme .td-ghost { background: #ffffff; color: #202020; }
+    html.light-theme .td-chip { background: rgba(243, 244, 246, 0.72); color: #202020; }
+    html.light-theme .td-cell { background: rgba(255, 255, 255, 0.6); border-color: rgba(255, 255, 255, 0.6); }
+    html.light-theme .td-col { background: rgba(255, 255, 255, 0.45); border-color: rgba(255, 255, 255, 0.6); }
+    html.light-theme .td-card { background: rgba(255, 255, 255, 0.78); border-color: rgba(255, 255, 255, 0.65); }
+    html.light-theme .td-bar-in { background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(16px) saturate(165%); -webkit-backdrop-filter: blur(16px) saturate(165%); border-color: rgba(255, 255, 255, 0.65); color: #202020; }
+    html.light-theme .td-btn { background: rgba(243, 244, 246, 0.75); color: #202020; }
+    html.light-theme .td-ghost { background: rgba(255, 255, 255, 0.65); color: #202020; }
     html.light-theme .td-dropbar { background: #ffffff; border-color: #dc4c3e; }
     html.light-theme .td-dchip { color: #202020; border-color: #d1d5db; }
 
@@ -1025,12 +1013,7 @@
       <button id="mobile-back-btn" onclick="navigateBack()" class="hidden px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-emerald-300 active:scale-95 transition">
         ← Back
       </button>
-      <div id="mobile-brand-mark" class="w-9 h-9 rounded-xl bg-emerald-400 flex items-center justify-center">
-        <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="none">
-          <path d="M12 2L19 7.5V16.5L12 22L5 16.5V7.5L12 2Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
-          <path d="M12 6.5L15.5 11.5L12 17.5L8.5 11.5L12 6.5Z" fill="currentColor"/>
-        </svg>
-      </div>
+      <img id="mobile-brand-mark" src="icon-512.png" alt="HabitFlow logo" class="w-9 h-9 rounded-xl object-cover shadow-lg shadow-emerald-500/25" />
       <div>
         <div id="mobile-header-title" class="font-bold text-sm tracking-tight text-slate-50">Ganesh's HabitFlow</div>
         <div class="text-[11px] text-emerald-300/85">Daily habit tracker</div>
@@ -1058,13 +1041,7 @@
         <!-- Brand Header -->
         <div class="flex items-center justify-between mb-5 px-1 pt-1">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-2xl bg-emerald-400 flex items-center justify-center">
-              <svg class="w-6 h-6 text-slate-950" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L19.5 7.5V16.5L12 22L4.5 16.5V7.5L12 2Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
-                <path d="M12 6L16 11.5L12 18L8 11.5L12 6Z" fill="currentColor"/>
-                <circle cx="12" cy="11.5" r="1.4" fill="#ecfdf5"/>
-              </svg>
-            </div>
+            <img src="icon-512.png" alt="HabitFlow logo" class="w-10 h-10 rounded-2xl object-cover shadow-lg shadow-emerald-500/25" />
             <div>
               <h1 id="sidebar-brand-name" class="font-bold text-[15px] leading-tight text-slate-50 tracking-tight">Ganesh's HabitFlow</h1>
               <p class="text-[11px] text-cyan-300/80 font-medium">Daily habit tracker</p>
@@ -1722,6 +1699,22 @@
       if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
     let hfQuotaWarned = false;
+    // Ordered lazy script loader (deduplicated). async=false keeps execution
+    // order for dependent files (e.g. Three.js post-processing passes).
+    const _hfScriptPromises = {};
+    function hfLoadScript(src) {
+      if (_hfScriptPromises[src]) return _hfScriptPromises[src];
+      _hfScriptPromises[src] = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = false;
+        s.onload = () => resolve();
+        s.onerror = () => { delete _hfScriptPromises[src]; reject(new Error('Failed to load ' + src)); };
+        document.head.appendChild(s);
+      });
+      return _hfScriptPromises[src];
+    }
+    const HF_THREE_FILES = ['vendor/three.min.js', 'vendor/EffectComposer.js', 'vendor/RenderPass.js', 'vendor/ShaderPass.js', 'vendor/CopyShader.js', 'vendor/LuminosityHighPassShader.js', 'vendor/UnrealBloomPass.js'];
     // Blob <a download> clicks are no-ops inside the Android WebView, so on native
     // the file content is base64-posted to Dart and saved to Downloads/HabitFlow.
     function hfDownloadBlob(blob, filename, mime, successMsg) {
@@ -1926,7 +1919,7 @@
     }
 
     // Real Supabase Client Initialization, Realtime Subscription & Upsert Sync
-    function initSupabaseSync() {
+    async function initSupabaseSync() {
       const url = (state.profile.supabaseUrl || '').trim();
       const key = (state.profile.supabaseAnonKey || '').trim();
       const userId = sanitizeVaultId(state.profile.supabaseUserId);
@@ -1936,10 +1929,14 @@
         supabaseChannel = null;
       }
 
-      if (!url || !key || !userId || typeof window.supabase === 'undefined') {
+      if (!url || !key || !userId) {
         supabaseClient = null;
         updateSyncPill('local');
         return;
+      }
+
+      if (typeof window.supabase === 'undefined') {
+        try { await hfLoadScript('vendor/supabase.js'); } catch (e) { supabaseClient = null; updateSyncPill('local'); return; }
       }
 
       try {
@@ -2889,7 +2886,10 @@
       animate();
     }
 
-    function mountPersistent3DCanvas(targetElementId, mode = 'dashboard') {
+    async function mountPersistent3DCanvas(targetElementId, mode = 'dashboard') {
+      if (!persistentThree) {
+        try { await Promise.all(HF_THREE_FILES.map(hfLoadScript)); } catch (e) { return; }
+      }
       initPersistent3DStage();
       if (!persistentThree) return;
       const host = document.getElementById(targetElementId);
@@ -4357,7 +4357,10 @@
         .trim();
     }
 
-    function exportAnalyticsPDF() {
+    async function exportAnalyticsPDF() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        try { await hfLoadScript('vendor/jspdf.umd.min.js'); } catch (e) { showToast('Could not load the PDF library.', 'amber'); return; }
+      }
       if (!window.jspdf || !window.jspdf.jsPDF) {
         showToast('jsPDF library still loading - try again in a second.', 'amber');
         return;
