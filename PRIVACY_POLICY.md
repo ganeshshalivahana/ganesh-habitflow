@@ -45,6 +45,14 @@ If you paste a Todoist API token, it is used only to fetch your projects
 and tasks from Todoist's API. On Android it is stored in the same
 Keystore-backed secure storage on this device.
 
+### Voice dictation (off by default)
+
+If you tap "Voice Dictate" in Journal, the app requests microphone
+permission and sends that recording to your device's built-in
+speech-recognition service to convert it to text, which is then inserted
+into your journal entry on-device. HabitFlow does not store or transmit
+the audio itself; the speech service processes it under its own policy.
+
 ### Notifications
 
 Reminder times for habits are provided to Android's notification system so
@@ -64,8 +72,11 @@ Settings, and can be revoked in Android Settings at any time.
 
 - **Internet** — used only for the optional Supabase sync and Todoist import.
 - **Notifications** — used only if you enable habit reminders.
-- No other permissions are requested (no location, contacts, camera,
-  microphone or advertising ID).
+- **Microphone** — requested only if you tap "Voice Dictate" in Journal.
+  That recording is sent to your device's speech-recognition service to
+  produce text; HabitFlow does not store the audio.
+- No other permissions are requested (no location, contacts, camera or
+  advertising ID).
 
 ## Children
 

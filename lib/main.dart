@@ -10,15 +10,23 @@
 //    time (fire with the app closed; inexact alarms, no exact-alarm permission).
 //  - requestNotificationPermission: Android POST_NOTIFICATIONS prompt.
 //  - setStatusBar: match the Android status bar to the web light/dark theme.
+//  - saveFile: write base64 file content to Downloads/HabitFlow via MediaStore
+//    (blob downloads are no-ops inside a WebView).
+//  - pickImportFile: native file picker for JSON backup / CSV task import
+//    (<input type=file> does not open a picker inside the WebView).
+//  - startDictation: device speech recognition for the Journal voice button.
+//  - notifyNow: immediate native notification (e.g. focus-timer completion).
 
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:webview_flutter/webview_flutter.dart';
@@ -26,6 +34,13 @@ import 'package:webview_flutter/webview_flutter.dart';
 final FlutterLocalNotificationsPlugin _notifications =
     FlutterLocalNotificationsPlugin();
 const FlutterSecureStorage _secure = FlutterSecureStorage();
+const MethodChannel _filesChannel = MethodChannel('habitflow/files');
+final SpeechToText _speech = SpeechToText();
+int _notifySeq = 900000;
+
+/// Mirrors the web app's light/dark theme (set via the setStatusBar bridge
+/// message) so the area behind the system status bar matches the page.
+final ValueNotifier<bool> _statusBarIsLight = ValueNotifier<bool>(true);
 
 bool _notificationsReady = false;
 tz.Location? _location;
@@ -35,11 +50,14 @@ Future<void> _initNotifications() async {
   try {
     await _notifications.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // Dedicated monochrome vector small icon (adaptive launcher icons are
+        // not valid notification small icons and can get the post rejected).
+        android: AndroidInitializationSettings('ic_stat_habitflow'),
       ),
     );
-  } catch (_) {
+  } catch (e) {
     // Notifications are best-effort; in-app banners still work.
+    debugPrint('notifications init failed: $e');
   }
   try {
     tzdata.initializeTimeZones();
@@ -55,6 +73,17 @@ Future<void> _initNotifications() async {
   _notificationsReady = true;
 }
 
+/// Parse an "HH:mm" reminder time. Returns null for empty/invalid input.
+/// Visible for testing.
+({int hour, int minute})? parseReminderTime(String raw) {
+  final match = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(raw.trim());
+  if (match == null) return null;
+  final hour = int.parse(match.group(1)!);
+  final minute = int.parse(match.group(2)!);
+  if (hour > 23 || minute > 59) return null;
+  return (hour: hour, minute: minute);
+}
+
 /// Stable short notification id derived from a habit id (1000..800999).
 /// Visible for testing.
 int habitReminderId(String habitId) {
@@ -65,14 +94,23 @@ int habitReminderId(String habitId) {
   return 1000 + (hash % 800000);
 }
 
+String? _lastRemindersSignature;
+
 Future<void> _scheduleReminders(List<dynamic> reminders) async {
+  // The page posts this on every state save; skip the cancel/reschedule churn
+  // when the effective reminder set is unchanged.
+  final signature = jsonEncode(reminders);
+  if (signature == _lastRemindersSignature) return;
   await _initNotifications();
   final location = _location ?? tz.local;
   try {
-    await _notifications.cancelAll();
+    // Pending only: cancelAll() would also remove already-posted notifications
+    // (e.g. a focus-complete alert posted just before a state save reschedules).
+    await _notifications.cancelAllPendingNotifications();
   } catch (_) {
     return;
   }
+  _lastRemindersSignature = signature;
   const details = NotificationDetails(
     android: AndroidNotificationDetails(
       'habit_reminders',
@@ -85,14 +123,12 @@ Future<void> _scheduleReminders(List<dynamic> reminders) async {
   final now = tz.TZDateTime.now(location);
   for (final raw in reminders) {
     if (raw is! Map) continue;
-    final time = RegExp(r'^(\d{1,2}):(\d{2})$')
-        .firstMatch('${raw['time'] ?? ''}'.trim());
-    if (time == null) continue;
-    final hour = int.parse(time.group(1)!);
-    final minute = int.parse(time.group(2)!);
-    if (hour > 23 || minute > 59) continue;
-    var first = tz.TZDateTime(
-        location, now.year, now.month, now.day, hour, minute);
+    final parsed = parseReminderTime('${raw['time'] ?? ''}');
+    if (parsed == null) continue;
+    final hour = parsed.hour;
+    final minute = parsed.minute;
+    var first =
+        tz.TZDateTime(location, now.year, now.month, now.day, hour, minute);
     if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
     final name = '${raw['name'] ?? 'Habit'}';
     final streak = raw['streak'];
@@ -112,6 +148,71 @@ Future<void> _scheduleReminders(List<dynamic> reminders) async {
     } catch (_) {
       // One bad entry must not stop the rest.
     }
+  }
+}
+
+const NotificationDetails _reminderDetails = NotificationDetails(
+  android: AndroidNotificationDetails(
+    'habit_reminders',
+    'Habit reminders',
+    channelDescription: 'Daily reminders at each habit\u2019s scheduled time',
+    importance: Importance.high,
+    priority: Priority.high,
+  ),
+);
+
+Future<void> _notifyNow(String title, String body) async {
+  await _initNotifications();
+  try {
+    await _notifications.show(
+      id: _notifySeq++,
+      title: title,
+      body: body,
+      notificationDetails: _reminderDetails,
+    );
+  } catch (e) {
+    // Best-effort: the in-app toast/banner still fired.
+    debugPrint('notifyNow failed: $e');
+  }
+}
+
+Future<void> _startDictation(WebViewController controller) async {
+  Future<void> replyError(String message) => controller.runJavaScript(
+      'window.__hfDictationError && window.__hfDictationError(${jsonEncode(message)})');
+  bool available = false;
+  try {
+    available = await _speech.initialize(
+      onError: (error) async =>
+          replyError('Voice dictation stopped (${error.errorMsg}).'),
+      onStatus: (_) {},
+    );
+  } catch (_) {
+    available = false;
+  }
+  if (!available) {
+    await replyError(
+        'Speech recognition is not available on this device — please type below.');
+    return;
+  }
+  var sent = false;
+  try {
+    await _speech.listen(
+      listenOptions: SpeechListenOptions(
+        pauseFor: const Duration(seconds: 4),
+        listenFor: const Duration(seconds: 60),
+        localeId: 'en_US',
+        cancelOnError: true,
+      ),
+      onResult: (result) async {
+        if (!result.finalResult || sent) return;
+        sent = true;
+        final text = result.recognizedWords.trim();
+        await controller.runJavaScript(
+            'window.__hfDictationResult && window.__hfDictationResult(${jsonEncode(text)})');
+      },
+    );
+  } catch (_) {
+    await replyError('Microphone is unavailable or permission was denied.');
   }
 }
 
@@ -173,11 +274,58 @@ Future<void> _handleNativeMessage(
       break;
     case 'setStatusBar':
       final isLight = decoded['isLight'] == true;
+      _statusBarIsLight.value = isLight;
       SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: isLight ? Brightness.dark : Brightness.light,
         statusBarBrightness: isLight ? Brightness.light : Brightness.dark,
       ));
+      break;
+    case 'saveFile':
+      try {
+        final saved =
+            await _filesChannel.invokeMethod<String>('saveToDownloads', {
+          'filename': '${decoded['filename'] ?? 'habitflow-file'}',
+          'mime': '${decoded['mime'] ?? 'application/octet-stream'}',
+          'contentBase64': '${decoded['contentBase64'] ?? ''}',
+        });
+        await controller.runJavaScript(
+            'window.__hfFileSaved && window.__hfFileSaved(true, ${jsonEncode(saved ?? '')})');
+      } on PlatformException catch (e) {
+        await controller.runJavaScript(
+            'window.__hfFileSaved && window.__hfFileSaved(false, ${jsonEncode(e.message ?? 'unknown error')})');
+      } catch (e) {
+        await controller.runJavaScript(
+            'window.__hfFileSaved && window.__hfFileSaved(false, ${jsonEncode('$e')})');
+      }
+      break;
+    case 'notifyNow':
+      await _notifyNow(
+          '${decoded['title'] ?? 'HabitFlow'}', '${decoded['body'] ?? ''}');
+      break;
+    case 'pickImportFile':
+      final kind = decoded['kind'] == 'csv' ? 'csv' : 'json';
+      try {
+        final file = await openFile(
+          acceptedTypeGroups: [
+            XTypeGroup(
+              label: kind == 'csv' ? 'CSV' : 'JSON',
+              extensions: [kind],
+              mimeTypes: [kind == 'csv' ? 'text/csv' : 'application/json'],
+            ),
+          ],
+        );
+        if (file == null) break; // user cancelled — no toast needed
+        final text = await file.readAsString();
+        await controller.runJavaScript(
+            'window.__hfImportFileText && window.__hfImportFileText(${jsonEncode(kind)}, ${jsonEncode(text)})');
+      } catch (e) {
+        await controller.runJavaScript(
+            'window.__hfImportFileError && window.__hfImportFileError(${jsonEncode('$e')})');
+      }
+      break;
+    case 'startDictation':
+      await _startDictation(controller);
       break;
   }
 }
@@ -199,7 +347,8 @@ class HabitFlowApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'HabitFlow',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(colorSchemeSeed: const Color(0xFF10B981), useMaterial3: true),
+        theme: ThemeData(
+            colorSchemeSeed: const Color(0xFF10B981), useMaterial3: true),
         home: const HabitFlowPage(),
       );
 }
@@ -365,19 +514,22 @@ class _HabitFlowPageState extends State<HabitFlowPage> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _onBack();
         },
-        child: Scaffold(
-          backgroundColor: Colors.white,
-          body: SafeArea(
-            child: Stack(children: [
-              WebViewWidget(controller: _c),
-              if (_error != null)
-                ColoredBox(
-                  color: Colors.white,
-                  child: LoadErrorView(message: _error!, onRetry: _retry),
-                )
-              else if (_loading)
-                const Center(child: CircularProgressIndicator()),
-            ]),
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _statusBarIsLight,
+          builder: (context, isLight, _) => Scaffold(
+            backgroundColor: isLight ? Colors.white : const Color(0xFF03050A),
+            body: SafeArea(
+              child: Stack(children: [
+                WebViewWidget(controller: _c),
+                if (_error != null)
+                  ColoredBox(
+                    color: isLight ? Colors.white : const Color(0xFF03050A),
+                    child: LoadErrorView(message: _error!, onRetry: _retry),
+                  )
+                else if (_loading)
+                  const Center(child: CircularProgressIndicator()),
+              ]),
+            ),
           ),
         ),
       );

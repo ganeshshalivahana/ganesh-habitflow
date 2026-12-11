@@ -1114,19 +1114,19 @@
 
         <div class="flex flex-wrap items-center gap-2">
           <!-- Light (Todoist) / Dark (HabitFlow) Theme Toggle -->
-          <button onclick="toggleThemeMode()" id="theme-toggle-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full liquid-glass hover:border-emerald-400/40 text-xs font-medium text-slate-200 transition" title="Switch between Dark (HabitFlow) and Light (Todoist) theme">
+          <button onclick="toggleThemeMode()" id="theme-toggle-btn" aria-label="Switch between Dark (HabitFlow) and Light (Todoist) theme" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full liquid-glass hover:border-emerald-400/40 text-xs font-medium text-slate-200 transition" title="Switch between Dark (HabitFlow) and Light (Todoist) theme">
             <span id="theme-icon">🌙</span>
             <span id="theme-label" class="text-[11px] hidden sm:inline">Dark</span>
           </button>
 
           <!-- High-Contrast Readability Toggle -->
-          <button onclick="toggleHighContrast()" id="contrast-toggle-btn" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full liquid-glass hover:border-amber-400/40 text-xs font-medium text-slate-200 transition" title="Toggle High-Contrast Readability Mode">
+          <button onclick="toggleHighContrast()" id="contrast-toggle-btn" aria-label="Toggle High-Contrast Readability Mode" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full liquid-glass hover:border-amber-400/40 text-xs font-medium text-slate-200 transition" title="Toggle High-Contrast Readability Mode">
             <span>👁️</span>
             <span id="contrast-label" class="text-[11px]">Standard</span>
           </button>
 
           <!-- Synthesized Soundscapes Mute/Unmute Pill -->
-          <button onclick="toggleSoundEngine()" class="sound-toggle-btn hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full liquid-glass hover:border-cyan-400/40 text-xs font-medium text-slate-200 transition" title="Toggle Crystalline Web Audio Soundscapes">
+          <button onclick="toggleSoundEngine()" aria-label="Toggle Crystalline Web Audio Soundscapes" class="sound-toggle-btn hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full liquid-glass hover:border-cyan-400/40 text-xs font-medium text-slate-200 transition" title="Toggle Crystalline Web Audio Soundscapes">
             <span id="sound-icon">🔊</span>
             <span id="sound-label" class="text-[11px]">Sound On</span>
           </button>
@@ -1189,7 +1189,7 @@
       <div class="p-4 border-b border-white/10 flex items-center gap-3">
         <span class="text-emerald-400 text-base">⌘</span>
         <input type="text" id="cmd-input" oninput="renderCommandResults()" placeholder="Type a page, habit to toggle, PDF export, or sync action..." class="w-full bg-transparent text-sm text-slate-50 placeholder-slate-400 focus:outline-none" />
-        <button onclick="closeCommandPalette()" class="px-2 py-0.5 rounded-lg bg-white/10 text-[11px] font-mono text-slate-300">ESC</button>
+        <button onclick="closeCommandPalette()" aria-label="Close command palette" class="px-2 py-0.5 rounded-lg bg-white/10 text-[11px] font-mono text-slate-300">ESC</button>
       </div>
       <div id="cmd-results" class="max-h-80 overflow-y-auto p-2.5 space-y-1"></div>
     </div>
@@ -1200,7 +1200,7 @@
     <div class="liquid-glass-elevated rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl max-h-[85vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-lg font-bold text-slate-50">🔒 Privacy Policy</h3>
-        <button onclick="closePrivacyPolicy()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-300">✕</button>
+        <button onclick="closePrivacyPolicy()" aria-label="Close privacy policy" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-300">✕</button>
       </div>
       <div class="text-xs leading-relaxed text-slate-300 space-y-3">
         <p><strong class="text-slate-50">Your data stays on your device by default.</strong> Habits, tasks, journal notes and settings are stored locally in the app's private storage on this phone. HabitFlow has no account system and no analytics or advertising trackers.</p>
@@ -1208,7 +1208,8 @@
         <p><strong class="text-slate-50">Optional Todoist import.</strong> If you paste a Todoist API token, it is used only to fetch your projects/tasks from Todoist's API and is kept in the same secure storage.</p>
         <p><strong class="text-slate-50">Notifications.</strong> Reminder times you set are handed to Android's notification system so alerts can fire with the app closed. No reminder data leaves your device unless cloud sync is on.</p>
         <p><strong class="text-slate-50">Backups &amp; deletion.</strong> JSON/PDF exports are generated on-device from your data. Settings → "Restore Default Demo Data" erases local data (and overwrites the cloud copy if sync is on). Uninstalling the app removes local data; cloud copies in your own Supabase project remain until you delete them there.</p>
-        <p><strong class="text-slate-50">Permissions.</strong> The app requests only Internet (for the optional sync/import features) and Notifications (only if you turn reminders on). It does not access contacts, location, camera or microphone.</p>
+        <p><strong class="text-slate-50">Voice dictation.</strong> If you tap "Voice Dictate" in Journal, the app asks for microphone permission and sends that recording to your device's speech-recognition service to turn it into text. Audio is not stored by HabitFlow.</p>
+        <p><strong class="text-slate-50">Permissions.</strong> The app requests only Internet (for the optional sync/import features), Notifications (only if you turn reminders on) and Microphone (only if you tap Voice Dictate). It does not access contacts, location or camera.</p>
       </div>
     </div>
   </div>
@@ -1220,7 +1221,7 @@
         <h3 id="habit-modal-title" class="text-lg font-bold text-slate-50 flex items-center gap-2">
           New habit
         </h3>
-        <button onclick="closeHabitModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-300">✕</button>
+        <button onclick="closeHabitModal()" aria-label="Close habit dialog" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-300">✕</button>
       </div>
       <form id="modal-habit-form" class="space-y-4">
         <input type="hidden" id="modal-habit-id" value="" />
@@ -1689,6 +1690,72 @@
       const m = document.getElementById('privacy-modal');
       if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
+    let hfQuotaWarned = false;
+    // Blob <a download> clicks are no-ops inside the Android WebView, so on native
+    // the file content is base64-posted to Dart and saved to Downloads/HabitFlow.
+    function hfDownloadBlob(blob, filename, mime, successMsg) {
+      if (HF_NATIVE) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const b64 = String(reader.result || '').split(',', 2)[1] || '';
+          hfNativePost({ method: 'saveFile', filename, mime: mime || blob.type || 'application/octet-stream', contentBase64: b64 });
+        };
+        reader.onerror = () => showToast('Could not prepare the file for saving.', 'amber');
+        reader.readAsDataURL(blob);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      if (successMsg) showToast(successMsg);
+    }
+    window.__hfFileSaved = function (ok, msg) {
+      if (ok) showToast(`Saved to ${msg || 'Downloads'}`);
+      else showToast(`Could not save file: ${msg || 'unknown error'}`, 'amber');
+    };
+    window.__hfDictationResult = function (text) {
+      const box = document.getElementById('j-body');
+      const transcript = String(text || '').trim();
+      if (box && transcript) {
+        box.value = (box.value ? box.value.trim() + ' ' : '') + transcript;
+      }
+      showToast(transcript ? 'Voice captured into reflection!' : 'No speech recognized — try again.', transcript ? undefined : 'amber');
+    };
+    window.__hfDictationError = function (msg) {
+      showToast(String(msg || 'Voice dictation stopped.'), 'amber');
+    };
+    window.__hfImportFileText = function (kind, text) {
+      try {
+        if (kind === 'csv') { if (typeof applyImportedCSVText === 'function') applyImportedCSVText(String(text || '')); }
+        else if (typeof applyBackupJSONText === 'function') applyBackupJSONText(String(text || ''));
+      } catch (e) {
+        showToast('Could not import that file.', 'amber');
+      }
+    };
+    window.__hfImportFileError = function (msg) {
+      showToast(`Could not read that file${msg ? ': ' + msg : '.'}`, 'amber');
+    };
+    // Native file inputs never fire/change inside the WebView — intercept the taps
+    // that would open them and route to the native file picker instead.
+    document.addEventListener('click', (e) => {
+      if (!HF_NATIVE) return;
+      const t = e.target;
+      if (t && t.id === 'td-import') {
+        e.preventDefault();
+        hfNativePost({ method: 'pickImportFile', kind: 'csv' });
+        return;
+      }
+      const lbl = t && t.closest ? t.closest('#hf-backup-label') : null;
+      if (lbl) {
+        e.preventDefault();
+        hfNativePost({ method: 'pickImportFile', kind: 'json' });
+      }
+    }, true);
 
     function loadState() {
       const defaults = buildDefaultState();
@@ -1696,14 +1763,28 @@
         const saved = localStorage.getItem('ganesh_habitflow_supabase_3d_live');
         if (saved) {
           const parsed = JSON.parse(saved);
-          return {
+          const merged = {
             ...defaults,
             ...parsed,
             profile: { ...defaults.profile, ...(parsed.profile || {}) },
             snoozedToday: parsed.snoozedToday || []
           };
+          // Legacy migration: the old shared default vault ID must not linger as a
+          // prefilled "private" vault on installs that never configured sync.
+          if (merged.profile.supabaseUserId === 'ganesh_primary_vault' && !merged.profile.supabaseUrl && !merged.profile.supabaseAnonKey) {
+            merged.profile.supabaseUserId = '';
+          }
+          return merged;
         }
-      } catch (e) { console.warn('State load fallback:', e); }
+      } catch (e) {
+        console.warn('State load fallback:', e);
+        // Preserve the unreadable blob instead of overwriting it with demo data on
+        // the next save — it stays recoverable under a timestamped key.
+        try {
+          const bad = localStorage.getItem('ganesh_habitflow_supabase_3d_live');
+          if (bad) localStorage.setItem('ganesh_habitflow_supabase_3d_live_corrupt_' + Date.now(), bad);
+        } catch (_) {}
+      }
       return defaults;
     }
 
@@ -1783,7 +1864,13 @@
           if (persisted.profile) delete persisted.profile.supabaseAnonKey;
         }
         localStorage.setItem('ganesh_habitflow_supabase_3d_live', JSON.stringify(persisted));
-      } catch (e) { console.warn('Save skipped:', e); }
+      } catch (e) {
+        console.warn('Save skipped:', e);
+        if (!hfQuotaWarned) {
+          hfQuotaWarned = true;
+          try { showToast('Could not save data — device storage may be full. Export a backup from Settings.', 'amber'); } catch (_) {}
+        }
+      }
       updateTopBar();
       try { syncNativeReminders(); } catch (e) {}
       if (!skipCloudPush) scheduleSupabasePush();
@@ -4268,9 +4355,8 @@
         y += 8;
       });
 
-      doc.save(`${safeUser}-HabitFlow-Analytics-${todayISO}.pdf`);
+      hfDownloadBlob(doc.output('blob'), `${safeUser}-HabitFlow-Analytics-${todayISO}.pdf`, 'application/pdf', 'PDF Analytics Report downloaded!');
       playCrystalChime(3);
-      showToast('PDF Analytics Report downloaded!');
     }
 
     function drawAnalytics14dChart() {
@@ -4671,7 +4757,10 @@
                 <div class="rounded-2xl bg-slate-950/60 border border-white/10 p-4 space-y-1.5">
                   <div class="flex items-center justify-between text-xs">
                     <span class="font-semibold text-amber-300">${escapeHTML(entry.mood)}</span>
-                    <span class="text-[11px] font-mono text-slate-400">${escapeHTML(entry.date)}</span>
+                    <span class="flex items-center gap-2">
+                      <span class="text-[11px] font-mono text-slate-400">${escapeHTML(entry.date)}</span>
+                      <button type="button" onclick="deleteJournalEntry('${escapeAttr(entry.id || '')}')" aria-label="Delete this journal entry" title="Delete entry" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-300 flex items-center justify-center text-[11px]">🗑</button>
+                    </span>
                   </div>
                   <div class="text-sm font-bold text-slate-50">${escapeHTML(entry.headline)}</div>
                   <p class="text-xs text-slate-300 leading-relaxed">${escapeHTML(entry.body)}</p>
@@ -4705,6 +4794,18 @@
       });
     }
 
+    function deleteJournalEntry(id) {
+      if (!id) return;
+      const doDelete = () => {
+        state.journal = state.journal.filter(e => e.id !== id);
+        saveState();
+        showToast('Journal entry deleted', 'cyan');
+        navigateTo('journal', true);
+      };
+      if (typeof openConfirmModal === 'function') openConfirmModal('Delete this journal entry?', doDelete);
+      else doDelete();
+    }
+
     function selectJournalMoodById(moodId) {
       selectedMoodId = moodId;
       playLiquidToggleClick(true);
@@ -4712,6 +4813,12 @@
     }
 
     function startVoiceDictation() {
+      if (HF_NATIVE) {
+        // Android dictation via the native speech recognizer (Web Speech API is absent in WebViews).
+        hfNativePost({ method: 'startDictation' });
+        showToast('Listening... speak your reflection now.', 'cyan');
+        return;
+      }
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
         showToast('Voice dictation requires Chrome/Edge Speech API - type below!', 'amber');
@@ -5027,7 +5134,9 @@
             if (earns) { state.focusSessions += 1; state.xp += 30; doneMinutes = logFocusSession(); } else { saveState(); }
             playSingingBowlCompletion();
             triggerHaptic([200, 100, 200, 100, 400]);
-            if ('Notification' in window && Notification.permission === 'granted') {
+            if (HF_NATIVE) {
+              hfNativePost({ method: 'notifyNow', title: 'Focus session complete 🎯', body: earns ? `${doneMinutes} min done (+30 XP). Time for a break!` : `${doneMinutes} min complete. Time for a break!` });
+            } else if ('Notification' in window && Notification.permission === 'granted') {
               showSystemNotification('Focus session complete 🎯', `${doneMinutes} min done (+30 XP). Time for a break!`);
             }
             showToast(earns ? 'Focus session complete (+30 XP)' : 'Timer complete');
@@ -5366,9 +5475,9 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
               <button onclick="exportAnalyticsPDF()" class="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-violet-300">
                 📄 Export PDF Report
               </button>
-              <label class="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-emerald-300 cursor-pointer">
+              <label id="hf-backup-label" class="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-emerald-300 cursor-pointer">
                 ↑ Import JSON Backup
-                <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+                <input id="hf-backup-input" type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
               </label>
               <button onclick="resetAllToDefault()" class="px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-semibold text-rose-300">
                 ↻ Restore Default Demo Data
@@ -5442,25 +5551,28 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
       showToast('Supabase Cloud Sync initialized!');
     }
 
+    function applyBackupJSONText(text) {
+      try {
+        const defaults = buildDefaultState();
+        const parsed = JSON.parse(text);
+        if (!parsed || !Array.isArray(parsed.habits)) throw new Error('Not a HabitFlow backup');
+        const keep = { supabaseUrl: state.profile.supabaseUrl, supabaseAnonKey: state.profile.supabaseAnonKey, supabaseUserId: state.profile.supabaseUserId };
+        state = { ...defaults, ...parsed, profile: { ...defaults.profile, ...(parsed.profile || {}), ...keep } };
+        performDailyRolloverIfNeeded(true);
+        applyCircadianTheme();
+        saveState();
+        showToast('Backup JSON restored successfully!');
+        navigateTo('dashboard');
+      } catch (err) {
+        showToast('Invalid JSON backup file', 'amber');
+      }
+    }
+
     function importBackupJSON(e) {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const defaults = buildDefaultState();
-          const parsed = JSON.parse(ev.target.result);
-          if (!parsed || !Array.isArray(parsed.habits)) throw new Error('Not a HabitFlow backup');
-          const keep = { supabaseUrl: state.profile.supabaseUrl, supabaseAnonKey: state.profile.supabaseAnonKey, supabaseUserId: state.profile.supabaseUserId };
-          state = { ...defaults, ...parsed, profile: { ...defaults.profile, ...(parsed.profile || {}), ...keep } };
-          performDailyRolloverIfNeeded(true);
-          saveState();
-          showToast('Backup JSON restored successfully!');
-          navigateTo('dashboard');
-        } catch (err) {
-          showToast('Invalid JSON backup file', 'amber');
-        }
-      };
+      reader.onload = (ev) => { applyBackupJSONText(String(ev.target.result || '')); e.target.value = ''; };
       reader.readAsText(file);
     }
 
@@ -5469,15 +5581,7 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
       delete safeExport.profile.supabaseAnonKey;
       const todayISO = getLocalDateISO(0);
       const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = `${state.profile.name}-HabitFlow-Backup-${todayISO}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
-      showToast('Backup JSON downloaded!');
+      hfDownloadBlob(blob, `${state.profile.name}-HabitFlow-Backup-${todayISO}.json`, 'application/json', 'Backup JSON downloaded!');
     }
 
     function resetAllToDefault() {
@@ -8109,12 +8213,7 @@ function setTaskView(type, id) {
         rows.push([esc(l.day), esc(l.action || 'completed'), esc(l.title), esc(tdProject(l.project).name), esc('P' + (l.priority || 4))]);
       });
       const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `habitflow-activity-${tdToday()}.csv`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-      showToast('Exported activity log CSV', 'emerald');
+      hfDownloadBlob(blob, `habitflow-activity-${tdToday()}.csv`, 'text/csv', 'Exported activity log CSV');
     }
 
     function tdToggleRepAction(act) {
@@ -8737,13 +8836,7 @@ function setTaskView(type, id) {
       });
       const csv = rows.map(r => r.map(tdCsvCell).join(',')).join('\r\n');
       const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `HabitFlow-Tasks-${tdToday()}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      hfDownloadBlob(blob, `HabitFlow-Tasks-${tdToday()}.csv`, 'text/csv', 'Exported tasks CSV');
     }
     function tdParseCSV(text) {
       const src = text.replace(/^\ufeff/, '');
@@ -8841,15 +8934,19 @@ function setTaskView(type, id) {
       if (count) saveState();
       return count;
     }
+    function applyImportedCSVText(text) {
+      const n = tdImportCSVText(String(text || ''));
+      if (n < 0) showToast('Could not find a CONTENT column in that file.', 'amber');
+      else { showToast(`Imported ${n} task${n === 1 ? '' : 's'}`, 'emerald'); refreshTasksUI(); }
+    }
+
     function importTasksCSV(input) {
       const file = input.files && input.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const n = tdImportCSVText(String(reader.result || ''));
+        applyImportedCSVText(String(reader.result || ''));
         input.value = '';
-        if (n < 0) showToast('Could not find a CONTENT column in that file.', 'amber');
-        else { showToast(`Imported ${n} task${n === 1 ? '' : 's'}`, 'emerald'); refreshTasksUI(); }
       };
       reader.readAsText(file);
     }
@@ -8903,6 +9000,12 @@ function setTaskView(type, id) {
       </style></head><body><h1>Tasks</h1><div class="d">${escapeHTML(dateStr)}</div>${body}</body></html>`;
     }
     function printTasks() {
+      if (HF_NATIVE) {
+        // Android WebView has no print pipeline; save the same printable HTML as a file instead.
+        const blob = new Blob([tdBuildPrintHTML()], { type: 'text/html;charset=utf-8' });
+        hfDownloadBlob(blob, `HabitFlow-Tasks-${tdToday()}.html`, 'text/html', 'Printable tasks HTML saved — open it to print or share.');
+        return;
+      }
       const old = document.getElementById('td-print-frame');
       if (old) old.remove();
       const f = document.createElement('iframe');

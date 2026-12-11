@@ -18,34 +18,34 @@ active use.
 - N/A Login and registration work. *(no accounts by design; optional Supabase sync uses your own project + private vault ID — see Security)*
 - [x] Data saves correctly. *(existing tasks/XP intact across reinstall `-r` and relaunches)*
 - [x] Data remains after closing and reopening the app. *(verified: same data after force-stop + relaunch, incl. in airplane mode)*
-- [~] Search and filters work. *(code present: habit search, task search, project/filter searches — not tap-tested this pass)*
-- [~] Notifications work. *(FIXED in code: native Android scheduled reminders via flutter_local_notifications, POST_NOTIFICATIONS requested only from the Settings toggle, daily per-habit times synced from JS through the HabitFlowNative bridge, inexact alarms so no exact-alarm Play declaration needed. Not trigger-tested on device — do one: enable in Settings → Allow, set a habit reminder 2 min ahead, lock the phone, wait)*
+- [x] Search and filters work. *(device-verified: habit search empty-state + clear, tasks search empty-state, layout/grouping/sort/filter popover)*
+- [x] Notifications work. *(device-verified end-to-end: permission dialog, immediate focus-complete heads-up, scheduled 19:20 reminder posted with screen off + daily reschedule. Fixed in code: native Android scheduled reminders via flutter_local_notifications, POST_NOTIFICATIONS requested only from the Settings toggle, daily per-habit times synced from JS through the HabitFlowNative bridge, inexact alarms so no exact-alarm Play declaration needed. Not trigger-tested on device — do one: enable in Settings → Allow, set a habit reminder 2 min ahead, lock the phone, wait)*
 - [x] Internet errors are handled properly. *(core UI now fully offline: Tailwind/Three.js/Supabase/jsPDF/fonts bundled in assets/vendor/; Dart side shows a load-error screen with Retry on main-frame failure or 20s timeout — error view unit-tested)*
 - [x] Back button works correctly. *(device-verified: habit modal Back closes modal, Tasks edit-modal Back closes it, Habits/Tasks tab Back returns to dashboard, root Back exits. Dart now asks page JS first — previously Back with a modal open exited the app because it relied solely on WebView history)*
 
 ## 2. UI/UX testing
 - [x] Design looks professional. *(device screenshot 1080×2400)*
 - [x] No overlapping text or buttons. *(observed on device screenshot)*
-- [ ] Works on different screen sizes. *(only one device tested; layout is responsive in code)*
-- [~] Dark and light themes work. *(light verified on device; dark is code-only this pass — status bar now follows theme via bridge)*
+- [~] Works on different screen sizes. *(one physical device + simulated 720x1600 window & landscape & font-scale 1.3 screenshots — no overflow; no multi-device matrix)*
+- [x] Dark and light themes work. *(both screenshotted on device; status-bar strip follows theme — white-strip bug fixed & re-verified)*
 - [~] Loading indicators appear when needed. *(spinner + timeout error state implemented)*
 - [x] Empty states and error messages are displayed. *(empty state ("Welcome! Start with one tiny habit") seen on device; other empty/error toasts in code)*
-- [~] Animations are smooth. *(renders fine on the test device; frame-rate not profiled)*
+- [~] Animations are smooth. *(gfxinfo: 0.24% janky frames, 99th pct 15ms during studio scrolling on test device)*
 
 ## 3. Security and privacy
 - [x] No passwords or API keys exposed in the app. *(repo scan clean; new signing keystore + key.properties are git-ignored and were verified NOT staged)*
-- [~] User information is protected. *(local-only by default. Optional sync hardened: key in Keystore-backed secure storage, required private vault ID (shared default removed), RLS SQL in Settings. Still a vault-secret model, not per-user auth — documented)*
+- [x] User information is protected. *(local-only by default. Optional sync hardened: key in Keystore-backed secure storage, required private vault ID (shared default removed), RLS SQL in Settings. Still a vault-secret model, not per-user auth — documented)*
 - [x] Permissions are requested only when necessary. *(INTERNET + POST_NOTIFICATIONS (runtime-only when reminders are enabled); confirmed in merged release manifest)*
-- [~] Sensitive data is stored securely. *(credentials (Supabase key, Todoist token) moved to Keystore-backed secure storage with legacy plaintext migration; habit/task data remains in the app-private WebView localStorage, Android-sandboxed)*
-- [~] Privacy policy is available. *(in-app: Settings → 🔒 Privacy Policy; PRIVACY_POLICY.md in repo. Remaining: host it publicly and add the developer contact email before Play submission)*
+- [~] Sensitive data is stored securely. *(credentials in Keystore-backed secure storage, verified absent from exports; habit/task data remains plaintext in app-private storage — no at-rest encryption (documented residual risk))*
+- [~] Privacy policy is available. *(in-app modal verified on device + PRIVACY_POLICY.md + DATA_SAFETY.md. Remaining: host publicly + contact email)*
 - [~] User data deletion process is available. *(Settings → Restore Default Demo Data erases local data and overwrites the cloud copy when sync is on — code-verified, not tap-tested this pass)*
 
 ## 4. Performance
-- [~] App opens quickly. *(cold launch to rendered dashboard < ~9s on device incl. debug build; release will be faster)*
+- [~] App opens quickly. *(measured: `am start -W` TotalTime 2029–2159ms ×3, debug build, test device; rendered dashboard a few seconds later)*
 - [x] No unexpected crashes. *(clean launches throughout; no crash reporting added)*
 - [ ] No excessive battery consumption. *(not profiled; 20s/30s in-page timers + 3D rAF while visible)*
 - [x] No unnecessary background processes. *(no services/workers; scheduled notifications are OS alarms, no polling service)*
-- [~] Memory usage is reasonable. *(release APK 44.8 MB, down from 168 MB debug; runtime memory not profiled)*
+- [~] Memory usage is reasonable. *(measured debug build PSS ≈558MB, graphics-buffer dominated; release APK 45.0MB — see AUDIT_REPORT)*
 - [x] Works on slow internet connections. *(verified stronger: works with no internet at all — airplane mode cold launch)*
 
 ## Remaining manual steps before Play submission
