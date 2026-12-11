@@ -30,6 +30,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 final FlutterLocalNotificationsPlugin _notifications =
     FlutterLocalNotificationsPlugin();
@@ -444,6 +445,15 @@ class _HabitFlowPageState extends State<HabitFlowPage> {
           }
         },
       ));
+    // Hardening: the bundled page is served from the asset loader over
+    // https://localhost — it never needs file:// or content:// access, and
+    // mixed content is never legitimate for this app.
+    final platform = _c.platform;
+    if (platform is AndroidWebViewController) {
+      unawaited(platform.setAllowFileAccess(false));
+      unawaited(platform.setAllowContentAccess(false));
+      unawaited(platform.setMixedContentMode(MixedContentMode.neverAllow));
+    }
     _load();
   }
 

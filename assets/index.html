@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- Content Security Policy. 'unsafe-inline'/'unsafe-eval' are required by the
+       bundled Tailwind browser build and the app's inline event handlers; all
+       network destinations are restricted to Supabase (user-configured sync)
+       and the Todoist import API. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.todoist.com; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>HabitFlow — Habit Tracker</title>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1320,6 +1325,32 @@
       return escapeAttr(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
     }
 
+    // Validate + sanitize data arriving from localStorage, backup files, or the
+    // Supabase sync channel — all untrusted input boundaries. Caps collection
+    // sizes (storage-DoS guard) and whitelists project colors (style-attr sinks).
+    function isValidStateShape(parsed) {
+      return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        && Array.isArray(parsed.habits) && parsed.habits.every(h => h && typeof h === 'object' && !Array.isArray(h))
+        && (parsed.tasks === undefined || Array.isArray(parsed.tasks))
+        && (parsed.journal === undefined || Array.isArray(parsed.journal))
+        && (parsed.projects === undefined || Array.isArray(parsed.projects));
+    }
+    function sanitizeImportedData(root) {
+      if (!root || typeof root !== 'object') return root;
+      const cap = (arr, max) => Array.isArray(arr) && arr.length > max ? arr.slice(0, max) : arr;
+      root.habits = cap(root.habits, 500);
+      root.pausedHabits = cap(root.pausedHabits, 500);
+      root.tasks = cap(root.tasks, 5000);
+      root.journal = cap(root.journal, 1000);
+      root.projects = cap(root.projects, 200);
+      if (Array.isArray(root.projects)) {
+        root.projects.forEach(p => {
+          if (p && typeof p === 'object' && !/^#[0-9a-fA-F]{6}$/.test(String(p.color || ''))) p.color = '#808080';
+        });
+      }
+      return root;
+    }
+
     function escapeAttr(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -1763,6 +1794,8 @@
         const saved = localStorage.getItem('ganesh_habitflow_supabase_3d_live');
         if (saved) {
           const parsed = JSON.parse(saved);
+          if (!isValidStateShape(parsed)) throw new Error('Invalid persisted state shape');
+          sanitizeImportedData(parsed);
           const merged = {
             ...defaults,
             ...parsed,
@@ -1922,6 +1955,8 @@
             { event: '*', schema: 'public', table: 'habitflow_state', filter: `id=eq.${userId}` },
             (payload) => {
               const remote = payload.new?.payload;
+              if (remote && !isValidStateShape(remote)) { console.warn('Ignored malformed realtime payload'); return; }
+              if (remote) sanitizeImportedData(remote);
               if (remote && isRemoteNewer(remote.updatedAt, state.updatedAt)) {
                 const defaults = buildDefaultState();
                 state = {
@@ -1999,6 +2034,13 @@
           updateSyncPill('error');
           return;
         }
+        if (data?.payload && !isValidStateShape(data.payload)) {
+          console.warn('Ignored malformed cloud payload');
+          updateSyncPill('error');
+          if (!silent) showToast('Cloud data looked invalid and was ignored (local data kept).', 'amber');
+          return;
+        }
+        if (data?.payload) sanitizeImportedData(data.payload);
         if (data?.payload && isRemoteNewer(data.updated_at || data.payload.updatedAt, state.updatedAt)) {
           const defaults = buildDefaultState();
           state = {
@@ -2358,7 +2400,7 @@
       nav.innerHTML = NAV_ITEMS.map(item => {
         const isActive = state.activeTab === item.id;
         return `
-          <button onclick="navigateTo('${item.id}')"
+          <button onclick="navigateTo('${jsArg(item.id)}')"
             class="nav-item ${isActive ? 'active' : 'text-slate-300'} w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium text-left">
             <span class="flex items-center gap-2.5 truncate">
               <span class="text-base leading-none">${item.icon}</span>
@@ -3320,17 +3362,17 @@
           <div class="swipe-backdrop-left">⚡ 2-Min Fallback</div>
           <div
             draggable="${IS_TOUCH ? 'false' : 'true'}"
-            ondragstart="handleHabitDragStart(event, '${h.id}')"
+            ondragstart="handleHabitDragStart(event, '${jsArg(h.id)}')"
             ondragover="handleHabitDragOver(event)"
             ondragleave="handleHabitDragLeave(event)"
-            ondrop="handleHabitDrop(event, '${h.id}')"
+            ondrop="handleHabitDrop(event, '${jsArg(h.id)}')"
             ondragend="handleHabitDragEnd(event)"
-            ontouchstart="onHabitTouchStart(event, '${h.id}')"
+            ontouchstart="onHabitTouchStart(event, '${jsArg(h.id)}')"
             ontouchmove="onHabitTouchMove(event)"
-            ontouchend="onHabitTouchEnd(event, '${h.id}')"
+            ontouchend="onHabitTouchEnd(event, '${jsArg(h.id)}')"
             ontouchcancel="onHabitTouchCancel(event)"
-            onclick="toggleHabitToday('${h.id}', event)"
-            role="button" tabindex="0" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleHabitToday('${h.id}',event)}"
+            onclick="toggleHabitToday('${jsArg(h.id)}', event)"
+            role="button" tabindex="0" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleHabitToday('${jsArg(h.id)}',event)}"
             class="swipe-card-inner habit-3d-item group cursor-pointer rounded-2xl p-4 border flex items-center justify-between gap-3 ${
               h.completedToday
                 ? 'bg-[#0a1c1c] border-emerald-400/40'
@@ -3364,11 +3406,11 @@
             </div>
 
             <div class="flex items-center gap-2">
-              <button onclick="event.stopPropagation(); triggerTwoMinFallback('${h.id}')"
+              <button onclick="event.stopPropagation(); triggerTwoMinFallback('${jsArg(h.id)}')"
                 class="opacity-100 md:opacity-0 md:group-hover:opacity-100 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-[11px] font-semibold text-amber-300 transition-opacity duration-200" title="Trigger 2-Min Fallback">
                 2m
               </button>
-              <button onclick="event.stopPropagation(); openEditHabitModal('${h.id}')"
+              <button onclick="event.stopPropagation(); openEditHabitModal('${jsArg(h.id)}')"
                 class="opacity-100 md:opacity-0 md:group-hover:opacity-100 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-slate-200 transition-opacity duration-200" title="Edit Habit">
                 Edit
               </button>
@@ -3619,15 +3661,15 @@
       listEl.innerHTML = filtered.map(h => `
         <div
           draggable="${IS_TOUCH ? 'false' : 'true'}"
-          ondragstart="handleHabitDragStart(event, '${h.id}')"
+          ondragstart="handleHabitDragStart(event, '${jsArg(h.id)}')"
           ondragover="handleHabitDragOver(event)"
           ondragleave="handleHabitDragLeave(event)"
-          ondrop="handleHabitDrop(event, '${h.id}')"
+          ondrop="handleHabitDrop(event, '${jsArg(h.id)}')"
           ondragend="handleHabitDragEnd(event)"
           class="group liquid-glass liquid-glass-hover habit-3d-item rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-grab active:cursor-grabbing">
           <div class="flex items-start sm:items-center gap-3.5">
             <span class="text-slate-500 text-xs font-mono select-none" title="Drag to reorder">⋮⋮</span>
-            <div onclick="toggleHabitToday('${h.id}', event)" class="liquid-switch mt-0.5 sm:mt-0 ${h.completedToday ? 'active' : ''}">
+            <div onclick="toggleHabitToday('${jsArg(h.id)}', event)" class="liquid-switch mt-0.5 sm:mt-0 ${h.completedToday ? 'active' : ''}">
               <div class="liquid-switch-thumb"></div>
             </div>
             <div>
@@ -3644,13 +3686,13 @@
             </div>
           </div>
           <div class="flex items-center gap-2 self-end sm:self-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
-            <button onclick="openEditHabitModal('${h.id}')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-slate-200">
+            <button onclick="openEditHabitModal('${jsArg(h.id)}')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-slate-200">
               Edit
             </button>
-            <button onclick="pauseHabit('${h.id}')" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/25 text-xs text-amber-300">
+            <button onclick="pauseHabit('${jsArg(h.id)}')" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/25 text-xs text-amber-300">
               Pause
             </button>
-            <button onclick="deleteHabit('${h.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/25 text-xs text-rose-300">
+            <button onclick="deleteHabit('${jsArg(h.id)}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/25 text-xs text-rose-300">
               Delete
             </button>
           </div>
@@ -3669,8 +3711,8 @@
                 <div class="text-[11px] text-slate-400">🔥 ${h.streak}d streak saved • ${escapeHTML(h.time)}</div>
               </div>
               <div class="flex items-center gap-2">
-                <button onclick="resumeHabit('${h.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/25 text-xs text-emerald-300">▶ Resume</button>
-                <button onclick="deletePausedHabit('${h.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/25 text-xs text-rose-300">Delete</button>
+                <button onclick="resumeHabit('${jsArg(h.id)}')" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/25 text-xs text-emerald-300">▶ Resume</button>
+                <button onclick="deletePausedHabit('${jsArg(h.id)}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/25 text-xs text-rose-300">Delete</button>
               </div>
             </div>`).join('')}` : '';
       }
@@ -4142,7 +4184,7 @@
                     <div class="text-sm font-semibold text-slate-50">${escapeHTML(h.name)}</div>
                     <div class="text-[11px] text-slate-400">${escapeHTML(h.time)} • Target: 1 completion</div>
                   </div>
-                  <button onclick="retroactiveLog('${escapeAttr(selDate)}', '${h.id}')" class="px-3.5 py-1.5 rounded-xl liquid-btn text-xs font-bold text-slate-950">
+                  <button onclick="retroactiveLog('${jsArg(selDate)}', '${jsArg(h.id)}')" class="px-3.5 py-1.5 rounded-xl liquid-btn text-xs font-bold text-slate-950">
                     + Mark Done
                   </button>
                 </div>
@@ -4620,7 +4662,7 @@
                   </div>
                   <div class="flex items-center gap-2.5 tabular-nums">
                     <span class="text-sm font-mono font-bold text-emerald-300">${g.current} / ${g.target} ${escapeHTML(g.unit)} (${pct}%)</span>
-                    <button onclick="incrementGoal('${g.id}')" class="px-3 py-1.5 rounded-xl liquid-btn text-xs font-bold text-slate-950">+1 Progress</button>
+                    <button onclick="incrementGoal('${jsArg(g.id)}')" class="px-3 py-1.5 rounded-xl liquid-btn text-xs font-bold text-slate-950">+1 Progress</button>
                   </div>
                 </div>
                 <div class="h-3 rounded-full bg-slate-950/80 border border-white/10 overflow-hidden">
@@ -4721,7 +4763,7 @@
               <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">HOW IS YOUR MOOD &amp; ENERGY TODAY?</div>
               <div class="flex flex-wrap gap-2" id="mood-pills">
                 ${JOURNAL_MOODS.map(m => `
-                  <button type="button" onclick="selectJournalMoodById('${m.id}')"
+                  <button type="button" onclick="selectJournalMoodById('${jsArg(m.id)}')"
                     class="mood-pill px-3.5 py-2 rounded-xl text-xs font-medium border transition ${
                       selectedMoodId === m.id
                         ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 shadow-lg shadow-emerald-950/40'
@@ -4759,7 +4801,7 @@
                     <span class="font-semibold text-amber-300">${escapeHTML(entry.mood)}</span>
                     <span class="flex items-center gap-2">
                       <span class="text-[11px] font-mono text-slate-400">${escapeHTML(entry.date)}</span>
-                      <button type="button" onclick="deleteJournalEntry('${escapeAttr(entry.id || '')}')" aria-label="Delete this journal entry" title="Delete entry" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-300 flex items-center justify-center text-[11px]">🗑</button>
+                      <button type="button" onclick="deleteJournalEntry('${jsArg(entry.id || '')}')" aria-label="Delete this journal entry" title="Delete entry" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-300 flex items-center justify-center text-[11px]">🗑</button>
                     </span>
                   </div>
                   <div class="text-sm font-bold text-slate-50">${escapeHTML(entry.headline)}</div>
@@ -4888,7 +4930,7 @@
           </div>
           <div class="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             ${items.map(n => `
-              <button onclick="navigateTo('${n.id}')" class="liquid-glass rounded-2xl p-4 text-left active:scale-[0.98] transition flex items-start gap-3">
+              <button onclick="navigateTo('${jsArg(n.id)}')" class="liquid-glass rounded-2xl p-4 text-left active:scale-[0.98] transition flex items-start gap-3">
                 <span class="text-2xl leading-none">${n.icon}</span>
                 <span class="min-w-0">
                   <span class="block text-sm font-bold text-slate-50">${escapeHTML(n.label)}</span>
@@ -5217,7 +5259,7 @@
               <div class="text-sm font-bold text-slate-50 mt-1">${escapeHTML(nudge.headline)}</div>
               <p class="text-xs text-slate-300 mt-1">${escapeHTML(nudge.detail)}</p>
               ${nudge.targetHabit ? `
-                <button onclick="triggerTwoMinFallback('${nudge.targetHabit.id}')" class="mt-3 px-3.5 py-1.5 rounded-xl liquid-btn text-xs font-bold text-slate-950">
+                <button onclick="triggerTwoMinFallback('${jsArg(nudge.targetHabit.id)}')" class="mt-3 px-3.5 py-1.5 rounded-xl liquid-btn text-xs font-bold text-slate-950">
                   ⚡ Execute 2-Min Fallback Now
                 </button>
               ` : ''}
@@ -5228,7 +5270,7 @@
               <div class="text-sm font-bold text-slate-50">Generate &amp; Install Optimal Stack</div>
               <div class="grid grid-cols-1 gap-2">
                 ${COACH_STACK_PRESETS.map(p => `
-                  <button onclick="installGeneratedStackById('${p.id}')"
+                  <button onclick="installGeneratedStackById('${jsArg(p.id)}')"
                     class="rounded-xl bg-white/[0.04] ${p.hoverClass} border border-white/10 p-3 text-left transition">
                     <div class="text-xs font-bold ${p.textClass}">${escapeHTML(p.title)}</div>
                     <div class="text-[11px] text-slate-400">${escapeHTML(p.sub)}</div>
@@ -5537,11 +5579,21 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
     }
 
     function saveSupabaseConfig() {
+      const previousVaultId = state.profile.supabaseUserId || '';
       state.profile.supabaseUrl = document.getElementById('set-sb-url').value.trim();
       state.profile.supabaseAnonKey = document.getElementById('set-sb-key').value.trim();
       state.profile.supabaseUserId = sanitizeVaultId(document.getElementById('set-sb-uid').value);
       if ((state.profile.supabaseUrl || state.profile.supabaseAnonKey) && !state.profile.supabaseUserId) {
         showToast('Choose a private Sync Vault ID first — it is required for sync.', 'amber');
+        return;
+      }
+      // The vault ID is the only credential separating your synced data from anyone
+      // who learns your project URL + anon key — require real entropy for a NEW id.
+      // (Re-saving the existing id is allowed so current syncs keep working.)
+      if (state.profile.supabaseUserId !== previousVaultId
+        && (state.profile.supabaseUserId.length < 12 || state.profile.supabaseUserId === 'ganesh_primary_vault')) {
+        state.profile.supabaseUserId = previousVaultId;
+        showToast('Choose a private Sync Vault ID of at least 12 characters — it works like a password. Note: changing it points sync at a different vault.', 'amber');
         return;
       }
       storeSecureConfig();
@@ -5553,9 +5605,11 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
 
     function applyBackupJSONText(text) {
       try {
+        if (String(text || '').length > 5000000) { showToast('Backup file is too large (max 5 MB).', 'amber'); return; }
         const defaults = buildDefaultState();
         const parsed = JSON.parse(text);
-        if (!parsed || !Array.isArray(parsed.habits)) throw new Error('Not a HabitFlow backup');
+        if (!isValidStateShape(parsed)) throw new Error('Not a HabitFlow backup');
+        sanitizeImportedData(parsed);
         const keep = { supabaseUrl: state.profile.supabaseUrl, supabaseAnonKey: state.profile.supabaseAnonKey, supabaseUserId: state.profile.supabaseUserId };
         state = { ...defaults, ...parsed, profile: { ...defaults.profile, ...(parsed.profile || {}), ...keep } };
         performDailyRolloverIfNeeded(true);
@@ -6337,7 +6391,7 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
               placeholder="Type a project name" class="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs mb-2 outline-none" />
             <div class="max-h-48 overflow-y-auto space-y-0.5">
               ${allProjs.map(p => `
-                <button type="button" onclick="tdSetInlineProj('${escapeAttr(p.id)}')" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs hover:bg-black/5 text-left" style="color:var(--td-text);min-height:34px !important">
+                <button type="button" onclick="tdSetInlineProj('${jsArg(p.id)}')" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs hover:bg-black/5 text-left" style="color:var(--td-text);min-height:34px !important">
                   <span class="flex items-center gap-2 truncate"><span class="font-bold" style="color:${p.color}">${p.icon}</span><span class="truncate">${escapeHTML(p.name)}</span></span>
                   ${tdInlineProj === p.id ? '<span style="color:var(--td-accent)">✓</span>' : ''}
                 </button>`).join('') || '<div class="text-xs px-2 py-2 opacity-60">No matching project</div>'}
@@ -6482,13 +6536,13 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
       const sel = tdSelectMode && tdSel.has(t.id);
       const grip = opts.grip && !tdSelectMode && !t.done;
       const deadlineSoon = t.deadline && t.deadline <= tdAddDays(today, 2);
-      const open = tdSelectMode ? `tdToggleSel('${t.id}')` : `openTaskModal('${t.id}')`;
+      const open = tdSelectMode ? `tdToggleSel('${jsArg(t.id)}')` : `openTaskModal('${jsArg(t.id)}')`;
       const check = tdSelectMode
-        ? `<button class="td-check" onclick="event.stopPropagation(); tdToggleSel('${t.id}')" aria-label="Select task" aria-pressed="${sel}" style="border-color:#dc4c3e;${sel ? 'background:#dc4c3e;color:#fff;' : ''}">${sel ? '✓' : ''}</button>`
-        : `<button class="td-check" data-td-check="${t.id}" onclick="event.stopPropagation(); toggleTask('${t.id}')" aria-label="${t.done ? 'Mark not done' : 'Complete task'}" style="border-color:${pr.color};${t.done ? `background:${pr.color};color:#fff;` : ''}">${t.done ? '✓' : ''}</button>`;
+        ? `<button class="td-check" onclick="event.stopPropagation(); tdToggleSel('${jsArg(t.id)}')" aria-label="Select task" aria-pressed="${sel}" style="border-color:#dc4c3e;${sel ? 'background:#dc4c3e;color:#fff;' : ''}">${sel ? '✓' : ''}</button>`
+        : `<button class="td-check" data-td-check="${t.id}" onclick="event.stopPropagation(); toggleTask('${jsArg(t.id)}')" aria-label="${t.done ? 'Mark not done' : 'Complete task'}" style="border-color:${pr.color};${t.done ? `background:${pr.color};color:#fff;` : ''}">${t.done ? '✓' : ''}</button>`;
       return `
-        <div class="td-row${sel ? ' td-sel' : ''}" data-tid="${t.id}" data-proj="${escapeAttr(t.project)}" data-sec="${escapeAttr(t.section || '')}"${opts.reorder ? ' data-reorder="1"' : ''}>
-          ${grip ? `<span class="td-grip" data-drag="${t.id}" data-grip title="Drag to move or reorder"></span>` : ''}
+        <div class="td-row${sel ? ' td-sel' : ''}" data-tid="${escapeAttr(t.id)}" data-proj="${escapeAttr(t.project)}" data-sec="${escapeAttr(t.section || '')}"${opts.reorder ? ' data-reorder="1"' : ''}>
+          ${grip ? `<span class="td-grip" data-drag="${escapeAttr(t.id)}" data-grip title="Drag to move or reorder"></span>` : ''}
           ${check}
           <div class="flex-1 min-w-0 cursor-pointer" onclick="${open}">
             <div class="text-sm font-medium break-words ${t.done ? 'line-through opacity-55' : ''}" style="${t.done ? '' : 'color:var(--td-text)'}">${escapeHTML(t.title)}</div>
@@ -6524,9 +6578,9 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
               ${tasks.map(t => {
                 const pr = TASK_PRIORITY[t.priority] || TASK_PRIORITY[4];
                 const proj = tdProject(t.project);
-                return `<tr class="cursor-pointer hover:bg-black/5" onclick="openTaskModal('${t.id}')">
+                return `<tr class="cursor-pointer hover:bg-black/5" onclick="openTaskModal('${jsArg(t.id)}')">
                   <td onclick="event.stopPropagation()">
-                    <button class="td-check" onclick="toggleTask('${t.id}')" style="border-color:${pr.color};${t.done ? `background:${pr.color};color:#fff;` : ''}">${t.done ? '✓' : ''}</button>
+                    <button class="td-check" onclick="toggleTask('${jsArg(t.id)}')" style="border-color:${pr.color};${t.done ? `background:${pr.color};color:#fff;` : ''}">${t.done ? '✓' : ''}</button>
                   </td>
                   <td class="${t.done ? 'line-through opacity-55' : 'font-medium'}">${escapeHTML(t.title)}</td>
                   <td class="text-xs whitespace-nowrap" style="color:var(--td-muted)">${t.due ? escapeHTML(tdDateLabel(t.due)) : '—'}</td>
@@ -7300,7 +7354,7 @@ alter publication supabase_realtime add table public.habitflow_state;</pre>
             </div>
             ${projects.map(({ p, depth }) => {
               const cnt = open.filter(t => t.project === p.id).length;
-              return `<button type="button" data-drop-project="${escapeAttr(p.id)}" onclick="tdDrawerMobileOpen=false;setTaskView('project','${p.id}')" class="td-nav-btn ${taskView.type === 'project' && taskView.id === p.id ? 'active' : ''}" style="padding-left:${10 + depth * 12}px">
+              return `<button type="button" data-drop-project="${escapeAttr(p.id)}" onclick="tdDrawerMobileOpen=false;setTaskView('project','${jsArg(p.id)}')" class="td-nav-btn ${taskView.type === 'project' && taskView.id === p.id ? 'active' : ''}" style="padding-left:${10 + depth * 12}px">
                 <span class="flex items-center gap-2 truncate"><span class="font-bold" style="color:${p.color}">#</span><span class="truncate">${escapeHTML(p.name)}</span></span>
                 <span class="text-xs opacity-65">${cnt || ''}</span>
               </button>`;
@@ -7901,7 +7955,7 @@ function setTaskView(type, id) {
       const act = tdOpenOnly();
       const rows = [{ p: { id: 'inbox', name: 'Inbox', color: '#808080' }, depth: 0 }].concat(tdProjectTree(false)).map(({ p, depth }) => {
         const n = act.filter(t => t.project === p.id).length;
-        return `<button data-drop-project="${escapeAttr(p.id)}" onclick="setTaskView('project','${p.id}')" class="w-full flex items-center justify-between py-3 border-b text-left" style="padding-left:${depth * 18}px;border-color:var(--td-border)">
+        return `<button data-drop-project="${escapeAttr(p.id)}" onclick="setTaskView('project','${jsArg(p.id)}')" class="w-full flex items-center justify-between py-3 border-b text-left" style="padding-left:${depth * 18}px;border-color:var(--td-border)">
           <span class="flex items-center gap-3 text-sm" style="color:var(--td-text)"><span class="w-2.5 h-2.5 rounded-full" style="background:${p.color}"></span>${escapeHTML(p.name)}${p.favorite ? ' <span class="text-amber-400">★</span>' : ''}</span>
           <span class="text-xs" style="color:var(--td-muted)">${n}</span></button>`;
       }).join('');
@@ -7909,8 +7963,8 @@ function setTaskView(type, id) {
       const archivedHTML = archived.length ? `
         <button onclick="tdShowArchived=!tdShowArchived;renderTaskBody()" class="mt-4 text-[11px]" style="color:var(--td-muted)">${tdShowArchived ? 'Hide' : 'Show'} archived (${archived.length})</button>
         ${tdShowArchived ? archived.map(p => `<div class="flex items-center justify-between py-2.5 border-b" style="border-color:var(--td-border)">
-          <button onclick="setTaskView('project','${p.id}')" class="flex items-center gap-3 text-sm opacity-65"><span class="w-2.5 h-2.5 rounded-full" style="background:${p.color}"></span>${escapeHTML(p.name)}</button>
-          <button onclick="tdArchiveProject('${p.id}', false)" class="text-[11px] font-semibold px-2 py-1" style="color:var(--td-accent)">Unarchive</button></div>`).join('') : ''}` : '';
+          <button onclick="setTaskView('project','${jsArg(p.id)}')" class="flex items-center gap-3 text-sm opacity-65"><span class="w-2.5 h-2.5 rounded-full" style="background:${p.color}"></span>${escapeHTML(p.name)}</button>
+          <button onclick="tdArchiveProject('${jsArg(p.id)}', false)" class="text-[11px] font-semibold px-2 py-1" style="color:var(--td-accent)">Unarchive</button></div>`).join('') : ''}` : '';
       return `<div class="rounded-2xl border p-4" style="border-color:var(--td-border)">${rows}
         <button onclick="addProjectPrompt()" class="mt-3 px-4 py-2 rounded-xl td-red-btn text-xs">+ New project</button>${archivedHTML}</div>`;
     }
@@ -7924,15 +7978,15 @@ function setTaskView(type, id) {
       const kids = tdChildren(p.id).filter(c => !c.archived);
       const header = `<div class="mb-4">${crumb}
         <div class="flex items-center gap-2 text-base font-bold" style="color:var(--td-text)"><span class="w-3 h-3 rounded-full" style="background:${p.color}"></span>${escapeHTML(p.name)}
-          ${isInbox ? '' : `<button onclick="tdToggleFavorite('${p.id}')" class="text-lg leading-none ${p.favorite ? 'text-amber-400' : 'opacity-40'}" aria-label="${p.favorite ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${!!p.favorite}">${p.favorite ? '★' : '☆'}</button>`}</div>
+          ${isInbox ? '' : `<button onclick="tdToggleFavorite('${jsArg(p.id)}')" class="text-lg leading-none ${p.favorite ? 'text-amber-400' : 'opacity-40'}" aria-label="${p.favorite ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${!!p.favorite}">${p.favorite ? '★' : '☆'}</button>`}</div>
         ${p.archived ? '<div class="text-[11px] text-amber-400 mt-1">Archived. Its tasks are hidden from other views.</div>' : ''}
         ${isInbox ? '' : `<div class="flex flex-wrap items-center gap-2 mt-2">
-          <button onclick="addSectionPrompt('${p.id}')" class="${btn}" style="border-color:var(--td-border)">+ Section</button>
-          <button onclick="addProjectPrompt('${p.id}')" class="${btn}" style="border-color:var(--td-border)">+ Sub-project</button>
-          <button onclick="renameProject('${p.id}')" class="${btn}" style="border-color:var(--td-border)">Rename</button>
-          <button onclick="tdArchiveProject('${p.id}', ${!p.archived})" class="${btn}" style="border-color:var(--td-border)">${p.archived ? 'Unarchive' : 'Archive'}</button>
-          <button onclick="deleteProject('${p.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/25 text-[11px] text-rose-400">Delete</button></div>`}
-        ${kids.length ? `<div class="flex flex-wrap gap-2 mt-3">${kids.map(c => `<button data-drop-project="${escapeAttr(c.id)}" onclick="setTaskView('project','${c.id}')" class="px-3 py-1 rounded-full text-[11px] border" style="border-color:var(--td-border)"><span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:${c.color}"></span>${escapeHTML(c.name)}</button>`).join('')}</div>` : ''}
+          <button onclick="addSectionPrompt('${jsArg(p.id)}')" class="${btn}" style="border-color:var(--td-border)">+ Section</button>
+          <button onclick="addProjectPrompt('${jsArg(p.id)}')" class="${btn}" style="border-color:var(--td-border)">+ Sub-project</button>
+          <button onclick="renameProject('${jsArg(p.id)}')" class="${btn}" style="border-color:var(--td-border)">Rename</button>
+          <button onclick="tdArchiveProject('${jsArg(p.id)}', ${!p.archived})" class="${btn}" style="border-color:var(--td-border)">${p.archived ? 'Unarchive' : 'Archive'}</button>
+          <button onclick="deleteProject('${jsArg(p.id)}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/25 text-[11px] text-rose-400">Delete</button></div>`}
+        ${kids.length ? `<div class="flex flex-wrap gap-2 mt-3">${kids.map(c => `<button data-drop-project="${escapeAttr(c.id)}" onclick="setTaskView('project','${jsArg(c.id)}')" class="px-3 py-1 rounded-full text-[11px] border" style="border-color:var(--td-border)"><span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:${c.color}"></span>${escapeHTML(c.name)}</button>`).join('')}</div>` : ''}
       </div>`;
       if (tdLayoutOpts.layout === 'table') return header + tdTableHTML(tasks.slice().sort(tdSort));
       if (board) return header + tdBoardHTML(p, tasks);
@@ -7950,9 +8004,9 @@ function setTaskView(type, id) {
           <div class="flex items-center justify-between mb-1">
             <div class="text-xs font-bold uppercase tracking-wider" style="color:var(--td-text)">${escapeHTML(g.name)} <span class="opacity-55 font-medium">${list.length}</span></div>
             <div class="flex gap-1">
-              <button onclick="openTaskModal('',{project:'${p.id}',section:'${g.id}'})" class="text-[11px] font-semibold px-2 py-1" style="color:var(--td-accent)">+ Task</button>
-              <button onclick="renameSection('${p.id}','${g.id}')" class="text-[11px] opacity-65 px-2 py-1">Rename</button>
-              <button onclick="deleteSection('${p.id}','${g.id}')" class="text-[11px] opacity-65 px-2 py-1">Delete</button></div></div>
+              <button onclick="openTaskModal('',{project:'${jsArg(p.id)}',section:'${jsArg(g.id)}'})" class="text-[11px] font-semibold px-2 py-1" style="color:var(--td-accent)">+ Task</button>
+              <button onclick="renameSection('${jsArg(p.id)}','${jsArg(g.id)}')" class="text-[11px] opacity-65 px-2 py-1">Rename</button>
+              <button onclick="deleteSection('${jsArg(p.id)}','${jsArg(g.id)}')" class="text-[11px] opacity-65 px-2 py-1">Delete</button></div></div>
           ${rows || '<div class="td-empty-zone">Drop tasks here</div>'}
         </div>`;
       }).join('');
@@ -7963,8 +8017,8 @@ function setTaskView(type, id) {
       const today = tdToday();
       const dueColor = t.due && t.due < today ? '#dc4c3e' : t.due === today ? '#058527' : '#808080';
       const sel = tdSelectMode && tdSel.has(t.id);
-      const open = tdSelectMode ? `tdToggleSel('${t.id}')` : `openTaskModal('${t.id}')`;
-      return `<div class="td-card${sel ? ' td-sel' : ''}" ${tdSelectMode ? '' : `data-drag="${t.id}"`} data-tid="${t.id}" data-proj="${escapeAttr(proj.id)}" data-sec="${escapeAttr(t.section || '')}" data-reorder="1" onclick="${open}" style="border-left:3px solid ${pr.color}">
+      const open = tdSelectMode ? `tdToggleSel('${jsArg(t.id)}')` : `openTaskModal('${jsArg(t.id)}')`;
+      return `<div class="td-card${sel ? ' td-sel' : ''}" ${tdSelectMode ? '' : `data-drag="${escapeAttr(t.id)}"`} data-tid="${escapeAttr(t.id)}" data-proj="${escapeAttr(proj.id)}" data-sec="${escapeAttr(t.section || '')}" data-reorder="1" onclick="${open}" style="border-left:3px solid ${pr.color}">
         <div class="text-sm break-words" style="color:var(--td-text)">${escapeHTML(t.title)}</div>
         <div class="flex flex-wrap gap-x-2 mt-1 text-[11px]">
           ${t.due ? `<span style="color:${dueColor}">${escapeHTML(tdDateLabel(t.due))}${t.time ? ' ' + escapeHTML(tdTimeLabel(t.time)) : ''}</span>` : ''}
@@ -7972,7 +8026,7 @@ function setTaskView(type, id) {
           ${t.subtasks.length ? `<span style="color:var(--td-muted)">${t.subtasks.filter(s => s.done).length}/${t.subtasks.length}</span>` : ''}
           ${t.labels.map(l => `<span style="color:var(--td-muted)">@${escapeHTML(l)}</span>`).join('')}
         </div>
-        <div class="mt-2 flex justify-end"><button class="td-check" onclick="event.stopPropagation(); ${tdSelectMode ? `tdToggleSel('${t.id}')` : `toggleTask('${t.id}')`}" aria-label="${tdSelectMode ? 'Select task' : 'Complete task'}" style="border-color:${tdSelectMode ? '#dc4c3e' : pr.color};${sel ? 'background:#dc4c3e;color:#fff;' : ''}">${sel ? '✓' : ''}</button></div>
+        <div class="mt-2 flex justify-end"><button class="td-check" onclick="event.stopPropagation(); ${tdSelectMode ? `tdToggleSel('${t.id}')` : `toggleTask('${jsArg(t.id)}')`}" aria-label="${tdSelectMode ? 'Select task' : 'Complete task'}" style="border-color:${tdSelectMode ? '#dc4c3e' : pr.color};${sel ? 'background:#dc4c3e;color:#fff;' : ''}">${sel ? '✓' : ''}</button></div>
       </div>`;
     }
     function tdBoardHTML(p, tasks) {
@@ -7984,14 +8038,14 @@ function setTaskView(type, id) {
           <div class="flex items-center justify-between mb-2">
             <div class="text-xs font-bold truncate" style="color:var(--td-text)">${escapeHTML(c.name)} <span class="opacity-55 font-medium">${list.length}</span></div>
             <div class="flex gap-0.5 shrink-0">
-              <button onclick="openTaskModal('',{project:'${p.id}',section:'${c.id}'})" class="text-[11px] font-bold px-1.5 py-1" style="color:var(--td-accent)">+</button>
-              ${c.id ? `<button onclick="renameSection('${p.id}','${c.id}')" class="text-[11px] opacity-65 px-1.5 py-1">Edit</button><button onclick="deleteSection('${p.id}','${c.id}')" class="text-[11px] opacity-65 px-1.5 py-1">Del</button>` : ''}
+              <button onclick="openTaskModal('',{project:'${jsArg(p.id)}',section:'${jsArg(c.id)}'})" class="text-[11px] font-bold px-1.5 py-1" style="color:var(--td-accent)">+</button>
+              ${c.id ? `<button onclick="renameSection('${jsArg(p.id)}','${jsArg(c.id)}')" class="text-[11px] opacity-65 px-1.5 py-1">Edit</button><button onclick="deleteSection('${jsArg(p.id)}','${jsArg(c.id)}')" class="text-[11px] opacity-65 px-1.5 py-1">Del</button>` : ''}
             </div>
           </div>
           ${list.map(t => tdCard(t, p)).join('') || '<div class="td-empty-zone">Drop tasks here</div>'}
         </div>`;
       }).join('')}
-        <div class="td-col" style="background:transparent;border-style:dashed"><button onclick="addSectionPrompt('${p.id}')" class="w-full text-xs py-2" style="color:var(--td-muted)">+ Add section</button></div>
+        <div class="td-col" style="background:transparent;border-style:dashed"><button onclick="addSectionPrompt('${jsArg(p.id)}')" class="w-full text-xs py-2" style="color:var(--td-muted)">+ Add section</button></div>
       </div>`;
     }
 
@@ -8078,7 +8132,7 @@ function setTaskView(type, id) {
           </div>
           ${list.length ? list.map(f => {
             const r = tdFilterTasks(f.query);
-            return `<button type="button" onclick="setTaskView('filter','${f.id}')" class="w-full flex items-center justify-between gap-3 py-2.5 px-1 border-b text-left hover:bg-black/5 rounded" style="border-color:var(--td-border);min-height:40px !important">
+            return `<button type="button" onclick="setTaskView('filter','${jsArg(f.id)}')" class="w-full flex items-center justify-between gap-3 py-2.5 px-1 border-b text-left hover:bg-black/5 rounded" style="border-color:var(--td-border);min-height:40px !important">
               <span class="flex items-center gap-2.5 min-w-0">
                 <span style="color:${escapeAttr(f.color || '#808080')}">💧</span>
                 <span class="text-sm truncate" style="color:var(--td-text)">${escapeHTML(f.name)}</span>
@@ -8209,7 +8263,7 @@ function setTaskView(type, id) {
     function tdExportReportingCSV() {
       const rows = [['Date', 'Action', 'Task', 'Project', 'Priority']];
       (state.taskLog || []).slice().reverse().forEach(l => {
-        const esc = v => '"' + String(v || '').replace(/"/g, '""') + '"';
+        const esc = v => { let s = String(v || ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
         rows.push([esc(l.day), esc(l.action || 'completed'), esc(l.title), esc(tdProject(l.project).name), esc('P' + (l.priority || 4))]);
       });
       const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -8297,7 +8351,7 @@ function setTaskView(type, id) {
           <div class="td-popover" style="left:0;right:auto;top:76px;width:240px;padding:8px">
             <input type="text" value="${escapeAttr(tdRepWhoQuery)}" oninput="tdRepWhoQuery=this.value;renderTaskBody()" placeholder="Search" class="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs mb-2" />
             ${peopleOpts.map(o => `
-              <button type="button" onclick="tdRepWho='${o.id}';tdRepPop='';renderTaskBody()" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs hover:bg-black/5" style="min-height:32px !important">
+              <button type="button" onclick="tdRepWho='${jsArg(o.id)}';tdRepPop='';renderTaskBody()" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs hover:bg-black/5" style="min-height:32px !important">
                 <span>${escapeHTML(o.label)}</span>${tdRepWho === o.id ? '<span style="color:var(--td-accent)">✓</span>' : ''}
               </button>`).join('')}
             <div class="border-t mt-1.5 pt-1.5" style="border-color:var(--td-border)">
@@ -8314,7 +8368,7 @@ function setTaskView(type, id) {
               ${actionDefs.filter(a => !q || a.label.toLowerCase().includes(q)).map(a => {
                 const checked = tdRepActions.includes(a.id);
                 return `
-                  <button type="button" onclick="tdToggleRepAction('${a.id}')" class="w-full flex items-center gap-2.5 px-1.5 py-1.5 rounded-lg text-xs hover:bg-black/5 text-left" style="min-height:34px !important">
+                  <button type="button" onclick="tdToggleRepAction('${jsArg(a.id)}')" class="w-full flex items-center gap-2.5 px-1.5 py-1.5 rounded-lg text-xs hover:bg-black/5 text-left" style="min-height:34px !important">
                     <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] font-bold shrink-0" style="${checked ? 'background:var(--td-accent);border-color:var(--td-accent);color:#fff' : 'border-color:var(--td-border)'}">${checked ? '✓' : ''}</span>
                     <span class="w-5 h-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0" style="background:${a.bg}">${a.badge}</span>
                     <span style="color:var(--td-text)">${a.label}</span>
@@ -8365,7 +8419,7 @@ function setTaskView(type, id) {
                       <span>${escapeHTML(tdRelTime(l.ts))}</span>
                     </div>
                   </div>
-                  ${canRestore ? `<button type="button" onclick="completeTaskById('${l.id}')" class="text-[11px] font-semibold px-2 py-1" style="color:var(--td-accent);min-height:28px !important">Restore</button>` : ''}
+                  ${canRestore ? `<button type="button" onclick="completeTaskById('${jsArg(l.id)}')" class="text-[11px] font-semibold px-2 py-1" style="color:var(--td-accent);min-height:28px !important">Restore</button>` : ''}
                 </div>`;
             }).join('')}
           </div>`;
@@ -8396,8 +8450,8 @@ function setTaskView(type, id) {
       return `<div class="flex items-start justify-between gap-3 mb-4">
           <div class="min-w-0"><div class="text-base font-bold truncate" style="color:var(--td-text)">${escapeHTML(f.name)}</div><div class="text-[11px] truncate" style="color:var(--td-muted)">${escapeHTML(f.query)}</div></div>
           <div class="flex gap-2 shrink-0">
-            <button onclick="tdEditFilter('${f.id}')" class="px-3 py-1.5 rounded-xl border text-[11px]" style="border-color:var(--td-border)">Edit</button>
-            <button onclick="tdDeleteFilter('${f.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/25 text-[11px] text-rose-400">Delete</button></div></div>`
+            <button onclick="tdEditFilter('${jsArg(f.id)}')" class="px-3 py-1.5 rounded-xl border text-[11px]" style="border-color:var(--td-border)">Edit</button>
+            <button onclick="tdDeleteFilter('${jsArg(f.id)}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/25 text-[11px] text-rose-400">Delete</button></div></div>`
         + (r.error ? tdEmpty('Cannot read this filter', 'Check the query for a missing bracket or operator.') : r.list.length ? tdGroupedHTML(r.list, { grip: true }) : tdEmpty('No matching tasks', 'Nothing fits this filter right now.'));
     }
     function tdEditFilter(id) { tdOpenAddFilterModal(id); }
@@ -8425,7 +8479,7 @@ function setTaskView(type, id) {
     function tdCalChip(t) {
       const pr = TASK_PRIORITY[t.priority] || TASK_PRIORITY[4];
       const time = t.time ? tdTimeLabel(t.time).replace(' ', '').toLowerCase() + ' ' : '';
-      return `<div class="td-chip" ${tdSelectMode ? '' : `data-drag="${t.id}"`} data-tid="${t.id}" onclick="${tdSelectMode ? `tdToggleSel('${t.id}')` : `openTaskModal('${t.id}')`}" style="border-left-color:${pr.color}${tdSelectMode && tdSel.has(t.id) ? ';background:rgba(220,76,62,.2)' : ''}">${time ? `<span class="opacity-65">${escapeHTML(time)}</span>` : ''}${escapeHTML(t.title)}</div>`;
+      return `<div class="td-chip" ${tdSelectMode ? '' : `data-drag="${escapeAttr(t.id)}"`} data-tid="${escapeAttr(t.id)}" onclick="${tdSelectMode ? `tdToggleSel('${t.id}')` : `openTaskModal('${jsArg(t.id)}')`}" style="border-left-color:${pr.color}${tdSelectMode && tdSel.has(t.id) ? ';background:rgba(220,76,62,.2)' : ''}">${time ? `<span class="opacity-65">${escapeHTML(time)}</span>` : ''}${escapeHTML(t.title)}</div>`;
     }
     function tdCalHTML() {
       if (!tdCal.anchor) tdCal.anchor = tdToday();
@@ -8821,7 +8875,9 @@ function setTaskView(type, id) {
 
     // ---------- CSV export and import ----------
     function tdCsvCell(v) {
-      const s = String(v === undefined || v === null ? '' : v);
+      let s = String(v === undefined || v === null ? '' : v);
+      // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR leading cells).
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }
     function exportTasksCSV() {
