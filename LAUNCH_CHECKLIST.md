@@ -21,7 +21,7 @@ active use.
 - [~] Search and filters work. *(code present: habit search, task search, project/filter searches — not tap-tested this pass)*
 - [~] Notifications work. *(FIXED in code: native Android scheduled reminders via flutter_local_notifications, POST_NOTIFICATIONS requested only from the Settings toggle, daily per-habit times synced from JS through the HabitFlowNative bridge, inexact alarms so no exact-alarm Play declaration needed. Not trigger-tested on device — do one: enable in Settings → Allow, set a habit reminder 2 min ahead, lock the phone, wait)*
 - [x] Internet errors are handled properly. *(core UI now fully offline: Tailwind/Three.js/Supabase/jsPDF/fonts bundled in assets/vendor/; Dart side shows a load-error screen with Retry on main-frame failure or 20s timeout — error view unit-tested)*
-- [~] Back button works correctly. *(both layers implemented: Dart PopScope + JS history/popstate — not pressed on device this pass)*
+- [x] Back button works correctly. *(device-verified: habit modal Back closes modal, Tasks edit-modal Back closes it, Habits/Tasks tab Back returns to dashboard, root Back exits. Dart now asks page JS first — previously Back with a modal open exited the app because it relied solely on WebView history)*
 
 ## 2. UI/UX testing
 - [x] Design looks professional. *(device screenshot 1080×2400)*

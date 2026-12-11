@@ -328,9 +328,30 @@ class _HabitFlowPageState extends State<HabitFlowPage> {
     super.dispose();
   }
 
-  // Android Back: let the web app step back through its own history first
-  // (tabs, Tasks screens, popups); exit only when there is nothing left.
+  // Android Back: the web app is the source of truth for in-page back steps
+  // (open modal/dialog -> close it; Tasks sub-view/overlay -> step back;
+  // mobile sidebar -> close; earlier tab -> go there). Only when JS reports
+  // "at root" (false) do we exit. WebView-history is used only as a fallback
+  // while the page JS is not ready yet (null result / evaluation failure) —
+  // relying on it alone was buggy: with a modal open on the dashboard there
+  // is no history entry to pop, so Back exited the app instead of closing it.
   Future<void> _onBack() async {
+    if (_error != null) {
+      await SystemNavigator.pop();
+      return;
+    }
+    try {
+      final result = await _c.runJavaScriptReturningResult(
+          'window.__hfHandleAndroidBack ? window.__hfHandleAndroidBack() : null');
+      if (result == true) return;
+      if (result == false) {
+        await SystemNavigator.pop();
+        return;
+      }
+      // null: page not ready yet — fall through to WebView history.
+    } catch (_) {
+      // Fall through to WebView history below.
+    }
     if (await _c.canGoBack()) {
       await _c.goBack();
     } else {

@@ -2330,7 +2330,38 @@
         stepBackInApp();
       }
     }
+    // Close the topmost modal/dialog if one is open. Returns true when something closed.
+    function hfCloseTopModal() {
+      const dlg = document.getElementById('td-dialog-modal');
+      if (dlg && !dlg.classList.contains('hidden') && typeof closeAppDialog === 'function') { closeAppDialog(); return true; }
+      const cp = document.getElementById('command-palette');
+      if (cp && !cp.classList.contains('hidden')) { closeCommandPalette(); return true; }
+      const pm = document.getElementById('privacy-modal');
+      if (pm && !pm.classList.contains('hidden')) { closePrivacyPolicy(); return true; }
+      const hm = document.getElementById('habit-modal');
+      if (hm && !hm.classList.contains('hidden')) { closeHabitModal(); return true; }
+      return false;
+    }
+    // Android system Back entry point. Called by Dart via the WebView.
+    // Returns true when handled in-page (topmost layer closed / stepped back) — the app must NOT exit.
+    // Returns false only at the root (dashboard, nothing open) — Dart then exits.
+    // Returns null/absent while the page JS is not ready — Dart falls back to WebView history.
+    window.__hfHandleAndroidBack = function () {
+      try {
+        if (hfCloseTopModal()) return true;
+        if (typeof tdHandleBack === 'function' && tdHandleBack(true)) return true;
+        const sb = document.getElementById('sidebar');
+        if (sb && !sb.classList.contains('-translate-x-full') && window.innerWidth < 768) {
+          sb.classList.add('-translate-x-full');
+          return true;
+        }
+        if (navHistory.length > 1) { stepBackInApp(); return true; }
+        if (state.activeTab !== 'dashboard') { navigateTo('dashboard', true); return true; }
+        return false;
+      } catch (e) { return false; }
+    };
     window.addEventListener('popstate', () => {
+      if (hfCloseTopModal()) { try { history.pushState({ hf: 1 }, ''); } catch (e) {} return; }
       if (typeof tdHandleBack === 'function' && tdHandleBack(false)) return;
       const sb = document.getElementById('sidebar');
       if (sb && !sb.classList.contains('-translate-x-full') && window.innerWidth < 768) {
