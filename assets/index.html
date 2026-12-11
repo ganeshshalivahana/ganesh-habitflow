@@ -1315,14 +1315,60 @@
     function sanitizeImportedData(root) {
       if (!root || typeof root !== 'object') return root;
       const cap = (arr, max) => Array.isArray(arr) && arr.length > max ? arr.slice(0, max) : arr;
+      const finiteNum = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+      // Scalar coercion: crafted/corrupt values must not poison arithmetic or renders.
+      root.xp = finiteNum(root.xp, 0);
+      root.shields = finiteNum(root.shields, 0);
+      root.focusSessions = finiteNum(root.focusSessions, 0);
       root.habits = cap(root.habits, 500);
       root.pausedHabits = cap(root.pausedHabits, 500);
       root.tasks = cap(root.tasks, 5000);
       root.journal = cap(root.journal, 1000);
       root.projects = cap(root.projects, 200);
+      const normHabit = (h, i) => {
+        if (!h || typeof h !== 'object') return;
+        if (typeof h.id !== 'string' || !h.id) h.id = 'h_recovered_' + i;
+        if (typeof h.name !== 'string') h.name = String(h.name ?? 'Untitled habit');
+        h.streak = finiteNum(h.streak, 0);
+        h.completedToday = !!h.completedToday;
+      };
+      if (Array.isArray(root.habits)) root.habits.forEach(normHabit);
+      if (Array.isArray(root.pausedHabits)) root.pausedHabits.forEach(normHabit);
+      if (Array.isArray(root.tasks)) {
+        root.tasks.forEach((t, i) => {
+          if (!t || typeof t !== 'object') return;
+          if (typeof t.id !== 'string' || !t.id) t.id = 'tk_recovered_' + i;
+          if (typeof t.title !== 'string') t.title = String(t.title ?? 'Untitled task');
+          t.done = !!t.done;
+          const pr = Math.round(finiteNum(t.priority, 4));
+          t.priority = pr >= 1 && pr <= 4 ? pr : 4;
+          if (!Array.isArray(t.subtasks)) t.subtasks = [];
+          t.subtasks = t.subtasks.filter(s => s && typeof s === 'object').map(s => ({ title: String(s.title ?? ''), done: !!s.done }));
+          if (!Array.isArray(t.labels)) t.labels = [];
+          t.labels = t.labels.map(l => String(l));
+          if (typeof t.due !== 'string') t.due = '';
+          if (typeof t.project !== 'string') t.project = 'inbox';
+        });
+      }
       if (Array.isArray(root.projects)) {
-        root.projects.forEach(p => {
-          if (p && typeof p === 'object' && !/^#[0-9a-fA-F]{6}$/.test(String(p.color || ''))) p.color = '#808080';
+        root.projects.forEach((p, i) => {
+          if (!p || typeof p !== 'object') return;
+          if (typeof p.id !== 'string' || !p.id) p.id = 'p_recovered_' + i;
+          if (typeof p.name !== 'string') p.name = String(p.name ?? 'Project');
+          if (!/^#[0-9a-fA-F]{6}$/.test(String(p.color || ''))) p.color = '#808080';
+          if (!Array.isArray(p.sections)) p.sections = [];
+          p.sections = p.sections.filter(s => s && typeof s === 'object').map((s, j) => ({
+            id: typeof s.id === 'string' && s.id ? s.id : 'sec_recovered_' + i + '_' + j,
+            name: String(s.name ?? 'Section'),
+          }));
+        });
+      }
+      if (Array.isArray(root.journal)) {
+        root.journal.forEach((e, i) => {
+          if (!e || typeof e !== 'object') return;
+          if (typeof e.id !== 'string' || !e.id) e.id = 'j_recovered_' + i;
+          if (typeof e.body !== 'string') e.body = String(e.body ?? '');
+          if (typeof e.headline !== 'string') e.headline = String(e.headline ?? '');
         });
       }
       return root;
@@ -2890,7 +2936,7 @@
       if (!persistentThree) {
         try { await Promise.all(HF_THREE_FILES.map(hfLoadScript)); } catch (e) { return; }
       }
-      initPersistent3DStage();
+      try { initPersistent3DStage(); } catch (e) { return; } // WebGL unavailable/blocklisted: skip 3D stage silently
       if (!persistentThree) return;
       const host = document.getElementById(targetElementId);
       if (!host) return;
@@ -8994,6 +9040,7 @@ function setTaskView(type, id) {
       return count;
     }
     function applyImportedCSVText(text) {
+      if (String(text || '').length > 2000000) { showToast('CSV file is too large (max 2 MB).', 'amber'); return; }
       const n = tdImportCSVText(String(text || ''));
       if (n < 0) showToast('Could not find a CONTENT column in that file.', 'amber');
       else { showToast(`Imported ${n} task${n === 1 ? '' : 's'}`, 'emerald'); refreshTasksUI(); }

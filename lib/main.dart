@@ -177,8 +177,16 @@ Future<void> _notifyNow(String title, String body) async {
   }
 }
 
+Future<void> _safeJs(WebViewController controller, String js) async {
+  try {
+    await controller.runJavaScript(js);
+  } catch (_) {
+    // Page/engine gone (backgrounded or closed while listening) — ignore.
+  }
+}
+
 Future<void> _startDictation(WebViewController controller) async {
-  Future<void> replyError(String message) => controller.runJavaScript(
+  Future<void> replyError(String message) => _safeJs(controller,
       'window.__hfDictationError && window.__hfDictationError(${jsonEncode(message)})');
   bool available = false;
   try {
@@ -208,7 +216,7 @@ Future<void> _startDictation(WebViewController controller) async {
         if (!result.finalResult || sent) return;
         sent = true;
         final text = result.recognizedWords.trim();
-        await controller.runJavaScript(
+        await _safeJs(controller,
             'window.__hfDictationResult && window.__hfDictationResult(${jsonEncode(text)})');
       },
     );

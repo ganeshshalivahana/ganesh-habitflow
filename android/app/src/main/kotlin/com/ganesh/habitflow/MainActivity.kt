@@ -61,10 +61,12 @@ class MainActivity : FlutterActivity() {
                             out.writeBytes(bytes)
                             savedPath = out.absolutePath
                         }
-                        Handler(Looper.getMainLooper()).post { result.success(savedPath) }
+                        Handler(Looper.getMainLooper()).post {
+                            try { result.success(savedPath) } catch (_: Exception) { /* engine detached */ }
+                        }
                     } catch (e: Exception) {
                         Handler(Looper.getMainLooper()).post {
-                            result.error("SAVE_FAILED", e.message, null)
+                            try { result.error("SAVE_FAILED", e.message, null) } catch (_: Exception) { /* engine detached */ }
                         }
                     }
                 }.start()
